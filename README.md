@@ -17,9 +17,19 @@
 
 ## 在 Pi 里使用
 
-在仓库根目录先安装依赖并验证：
+有两种使用方式：如果只想安装使用，在 Pi 里运行：
 
 ```powershell
+pi install git:github.com/Berrr103/contract-probe
+```
+
+之后启动 `pi`，在项目目录中使用 `/api-test <目标>`。更新和卸载方式见 [PI-INTEGRATION.md](./PI-INTEGRATION.md)。
+
+如果想从源码验证或开发，在仓库根目录克隆后安装依赖并验证：
+
+```powershell
+git clone https://github.com/Berrr103/contract-probe.git
+cd contract-probe
 npm ci
 npm run check
 npm test

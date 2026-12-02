@@ -45,7 +45,31 @@ appendEntry("api-flow-report") → TUI 自定义 renderer
 
 `execute_api_test` 是唯一的真实 HTTP 副作用边界。计划必须先通过结构校验、OpenAPI 交叉校验和修订约束；失败断言不能在下一轮被模型删除或放宽。`submit_api_diagnosis` 只接受与最新运行一致的结论，并以 `terminate: true` 结束本轮 Agent 流程。
 
-## 本地加载
+## 安装方式
+
+Pi 1.6+ 可以把 Git 仓库作为 Pi package 安装。当前 GitHub 仓库公开后，普通使用者可以运行：
+
+```powershell
+pi install git:github.com/Berrr103/contract-probe
+pi
+```
+
+Pi 会从仓库的 `package.json` 中读取 `pi.extensions` 并加载插件。检查安装状态用 `pi list`；升级用 `pi update git:github.com/Berrr103/contract-probe`；卸载用 `pi remove git:github.com/Berrr103/contract-probe`。如果 Pi 提示需要信任项目或 package，请先检查仓库内容，再按 Pi 的提示确认。
+
+如果想先检查源码、跑测试或开发插件，使用本地克隆方式：
+
+```powershell
+git clone https://github.com/Berrr103/contract-probe.git
+cd contract-probe
+npm ci
+npm run check
+npm test
+pi -e ./src/extension.ts
+```
+
+本地 `-e` 只对本次 Pi 运行加载扩展，不会把它写入全局设置。
+
+## 本地验证
 
 前置条件：Node.js 22.19 或更新版本、已安装并配置好的 Pi Coding Agent，以及一个项目内的 OpenAPI 文件。
 
@@ -59,7 +83,7 @@ npm test
 
 `npm test` 应报告 161 项通过、没有跳过；其中 2 项覆盖 Pi 命令/工具接线和最终诊断后的副作用限制。`npm run check` 会连 Pi 扩展一起做 TypeScript 检查。
 
-然后从仓库根目录启动 Pi：
+需要单次启动时，从仓库根目录执行：
 
 ```powershell
 pi -e ./src/extension.ts
