@@ -1,4 +1,4 @@
-# APIFlow 源码阅读指南
+# ContractProbe 源码阅读指南
 
 给"想读懂这份 AI 生成的代码"的人用。顺序按依赖方向排，不按目录字母排：先看数据长什么样，再看无依赖的确定性内核，再看向上组装的执行器，然后看把不可信输入收窄的校验器，最后看 Pi 接线。
 
@@ -20,7 +20,7 @@
 | 文件 | 只看什么 |
 |---|---|
 | `README.md` | 一次 `/api-test` 的六步流程、"支持范围"清单 |
-| `ARCHITECTURE.md` | 中间那张 ASCII 调用链图 + "APIFlow 提供什么"职责表，这就是后面读代码的地图 |
+| `ARCHITECTURE.md` | 中间那张 ASCII 调用链图 + "ContractProbe 提供什么"职责表，这就是后面读代码的地图 |
 | `package.json` | 只有一行重要：`"pi": { "extensions": ["./src/extension.ts"] }` |
 | `demo/openapi.json` | 5 个接口、1 个安全方案、`servers[0].url` |
 | `examples/excessive-refund.json` | 一份完整计划：3 步、`save` 变量、`{{token}}` 插值 |

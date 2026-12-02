@@ -60,7 +60,7 @@ type Order = {
 	createdAt: number;
 };
 
-/** Create the small in-memory HTTP API used by APIFlow examples and tests. */
+/** Create the small in-memory HTTP API used by ContractProbe examples and tests. */
 export function createDemoApiServer(options: DemoApiOptions = {}): Server {
 	const defects = options.defects ?? new Set<DemoDefect>();
 	const now = Date.now();

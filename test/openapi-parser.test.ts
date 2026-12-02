@@ -8,7 +8,7 @@ import type { JsonValue } from "../src/types.ts";
 test("解析 Demo API 的十一个接口", async () => {
 	const summary = await loadOpenApi(path.resolve("demo/openapi.json"));
 
-	assert.equal(summary.title, "APIFlow Demo Shop");
+	assert.equal(summary.title, "ContractProbe Demo Shop");
 	assert.equal(summary.baseUrl, "http://127.0.0.1:3000");
 	assert.equal(summary.endpoints.length, 11);
 	assert.deepEqual(summary.skipped, []);

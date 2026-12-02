@@ -1,8 +1,8 @@
-# APIFlow Extension PRD
+# ContractProbe Extension PRD
 
 ## 1. 产品定位
 
-APIFlow 是 Pi Coding Agent 的 OpenAPI 业务流程测试扩展。它让开发者在当前 Pi 会话中用一句目标触发有状态接口测试，并获得可追踪的执行结果和失败诊断。
+ContractProbe 是 Pi Coding Agent 的 OpenAPI 业务流程测试扩展。它让开发者在当前 Pi 会话中用一句目标触发有状态接口测试，并获得可追踪的执行结果和失败诊断。
 
 它的简历价值不在于“又写了一个 HTTP 测试脚本”，而在于：把 Pi 的 Extension、Agent Loop、工具协议、Session 分支持久化和 TUI，与一个确定性的 API 测试内核组合起来。
 
@@ -25,7 +25,7 @@ APIFlow 是 Pi Coding Agent 的 OpenAPI 业务流程测试扩展。它让开发�
 /api-test 检测超额退款
 ```
 
-用户不需要提前编写测试计划。当前 Pi 模型读取规范并生成计划；APIFlow 校验和执行计划；模型根据真实结果给出三种结论之一：
+用户不需要提前编写测试计划。当前 Pi 模型读取规范并生成计划；ContractProbe 校验和执行计划；模型根据真实结果给出三种结论之一：
 
 - `passed`：最新执行通过；
 - `confirmed_api_defect`：接口实现违反规范或明确测试目标；

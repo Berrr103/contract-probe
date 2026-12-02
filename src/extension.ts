@@ -32,7 +32,7 @@ const OPENAPI_CANDIDATES = [
 	path.join("demo", "openapi.json"),
 ] as const;
 
-/** Register APIFlow as a Pi Coding Agent extension. */
+/** Register ContractProbe as a Pi Coding Agent extension. */
 export default function apiFlowExtension(pi: ExtensionAPI): void {
 	let state: ApiFlowState | undefined;
 
@@ -141,7 +141,7 @@ export default function apiFlowExtension(pi: ExtensionAPI): void {
 		name: "submit_api_diagnosis",
 		label: "Submit API Diagnosis",
 		description: [
-			"提交 APIFlow 最终诊断并结束本次 Agent 循环。",
+			"提交 ContractProbe 最终诊断并结束本次 Agent 循环。",
 			"执行通过时选 passed；明确违反规范时选 confirmed_api_defect；",
 			"只有第二次修订执行仍因计划问题失败时才选 plan_failed_after_revision。",
 		].join(" "),
@@ -166,7 +166,7 @@ export default function apiFlowExtension(pi: ExtensionAPI): void {
 		const latestRun = report.runs.at(-1);
 		const box = new Box(1, 1, (text) => theme.bg("customMessageBg", text));
 		box.addChild(new Text(
-			`${theme.fg("accent", "[APIFlow]")} ${report.goal} · ${describeDiagnosis(report.diagnosis.kind)} · ${latestRun?.steps.length ?? 0} steps`,
+			`${theme.fg("accent", "[ContractProbe]")} ${report.goal} · ${describeDiagnosis(report.diagnosis.kind)} · ${latestRun?.steps.length ?? 0} steps`,
 			0,
 			0,
 		));
@@ -190,7 +190,7 @@ async function findOpenApi(cwd: string): Promise<string | undefined> {
 
 function buildWorkflowPrompt(goal: string, specPath: string): string {
 	return [
-		`使用 APIFlow 测试目标：${goal}`,
+		`使用 ContractProbe 测试目标：${goal}`,
 		`OpenAPI 文件：${specPath}`,
 		"必须按以下顺序完成，不要改用 bash、curl 或普通读取工具绕过流程：",
 		"1. 调用 inspect_api_spec 获取接口事实。只能使用 endpoints 里的接口；skipped 里的接口不可执行，不要为它们编造计划。",

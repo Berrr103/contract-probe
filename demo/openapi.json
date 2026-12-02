@@ -1,7 +1,7 @@
 {
   "openapi": "3.0.3",
   "info": {
-    "title": "APIFlow Demo Shop",
+    "title": "ContractProbe Demo Shop",
     "version": "1.0.0",
     "description": "演示数据：用户 alice@example.com / correct-password 拥有订单 order-1（金额 100，已退款 80）和 order-old（金额 50，创建于 40 天前）；用户 bob@example.com / bob-password 没有订单。"
   },

@@ -1,6 +1,6 @@
-# APIFlow Extension
+# ContractProbe Extension
 
-APIFlow 是一个 Pi Coding Agent 扩展。用户在 Pi 会话中输入测试目标，当前模型读取 OpenAPI、生成测试计划、调用确定性执行器，并把接口缺陷或计划错误记录在当前 Session。
+ContractProbe 是一个 Pi Coding Agent 扩展。用户在 Pi 会话中输入测试目标，当前模型读取 OpenAPI、生成测试计划、调用确定性执行器，并把接口缺陷或计划错误记录在当前 Session。
 
 它不是“检查接口能不能访问”的脚本。它解决的是有状态业务流程验证，例如：登录取得 Token、创建订单、保存订单 ID、发起超额退款，并检查实现是否违反 OpenAPI 约定。
 
@@ -12,14 +12,14 @@ APIFlow 是一个 Pi Coding Agent 扩展。用户在 Pi 会话中输入测试目
 
 ```text
 Pi Coding Agent
-  └─ APIFlow Extension
+  └─ ContractProbe Extension
        ├─ /api-test
        ├─ inspect_api_spec
        ├─ execute_api_test
        └─ submit_api_diagnosis
 ```
 
-Pi 负责当前模型、Provider、Agent Loop、工具结果回传、Session 持久化和 TUI。APIFlow 只负责 OpenAPI 约束、HTTP 执行、变量传递、断言和诊断规则。
+Pi 负责当前模型、Provider、Agent Loop、工具结果回传、Session 持久化和 TUI。ContractProbe 只负责 OpenAPI 约束、HTTP 执行、变量传递、断言和诊断规则。
 
 ## 快速演示
 

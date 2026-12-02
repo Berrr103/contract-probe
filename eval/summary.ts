@@ -33,7 +33,7 @@ export function isStrictDetection(run: StoredRun): boolean {
 
 export function renderSummary(records: readonly StoredRun[], models: readonly string[]): string {
 	const runsPerDefect = Math.max(0, ...records.map((record) => record.run));
-	const lines: string[] = ["# APIFlow 模型评测结果", ""];
+	const lines: string[] = ["# ContractProbe 模型评测结果", ""];
 	lines.push(`每个模型对 ${new Set(records.map((record) => record.defect)).size} 个缺陷各运行 ${runsPerDefect} 次。`, "");
 	lines.push("| 模型 | 运行数 | 计划一次通过率 | 误报率 | 检出率 | 精确率 | 中位输入 token | 中位输出 token | P50 延迟（秒） |");
 	lines.push("|---|---|---|---|---|---|---|---|---|");

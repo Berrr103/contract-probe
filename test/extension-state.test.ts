@@ -28,7 +28,7 @@ const api: OpenApiSummary = {
 	skipped: [],
 };
 
-test("APIFlow 状态要求先检查规范，再执行并提交一致的诊断", () => {
+test("ContractProbe 状态要求先检查规范，再执行并提交一致的诊断", () => {
 	const initial = createApiFlowState("检测退款", "demo/openapi.json");
 	assert.throws(() => recordRun(initial, createRun(false)), /先调用 inspect_api_spec/);
 

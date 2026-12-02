@@ -1,4 +1,4 @@
-# APIFlow Extension 架构
+# ContractProbe Extension 架构
 
 ## 问题
 
@@ -36,12 +36,12 @@ Session 自定义状态 + TUI 报告
 - `ExtensionAPI`：注册命令、工具、事件和自定义渲染器；
 - 当前 Session：模型、Provider、上下文和分支；
 - Agent Loop：模型响应、工具执行、ToolResult 回传和后续 Turn；
-- Session JSONL：`appendEntry` 保存 APIFlow 状态和最终报告；
+- Session JSONL：`appendEntry` 保存 ContractProbe 状态和最终报告；
 - TUI：展示工具调用和持久报告。
 
-APIFlow 不再创建 `new Agent()`，不再固定 DeepSeek，也不再实现自己的外层 Agent 循环。
+ContractProbe 不再创建 `new Agent()`，不再固定 DeepSeek，也不再实现自己的外层 Agent 循环。
 
-## APIFlow 提供什么
+## ContractProbe 提供什么
 
 | 模块 | 职责 |
 |---|---|
@@ -69,7 +69,7 @@ APIFlow 不再创建 `new Agent()`，不再固定 DeepSeek，也不再实现自�
 
 每次状态变化通过 `pi.appendEntry("api-flow-state", state)` 保存。状态里包含每次提交的计划（`PlanRun.plan`，请求头、body 和 path query 已脱敏，敏感断言期望值以哈希保存，变量保持未替换）、未脱敏计划的哈希（`PlanRun.planFingerprint`）和它的执行结果，所以修订判定可以比较两次的断言，并确认第二次计划确实发生了变化。状态格式版本为 4；旧版本或不满足要求的条目在恢复时被丢弃。
 
-扩展在 `session_start` 和 `session_tree` 时只扫描当前活动分支的 `getBranch()`，恢复最后一条有效状态。因此从旧消息分叉后，APIFlow 会恢复该分支当时的测试状态，而不是读取已放弃分支的结果。
+扩展在 `session_start` 和 `session_tree` 时只扫描当前活动分支的 `getBranch()`，恢复最后一条有效状态。因此从旧消息分叉后，ContractProbe 会恢复该分支当时的测试状态，而不是读取已放弃分支的结果。
 
 最终报告使用 `api-flow-report` 自定义条目。它不进入模型上下文，但会持久化并由 TUI Renderer 展示。
 

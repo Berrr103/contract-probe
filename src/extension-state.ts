@@ -38,7 +38,7 @@ export function createApiFlowState(goal: string, specPath: string): ApiFlowState
 }
 
 /**
- * Recover the latest APIFlow state on the active session branch.
+ * Recover the latest ContractProbe state on the active session branch.
  *
  * Fails closed: if the newest state entry is corrupt, this returns undefined instead of falling back to
  * an older entry. Falling back would restore a smaller run count (or a pre-diagnosis state) and let the
@@ -132,7 +132,7 @@ function validateDiagnosis(runs: readonly PlanRun[], diagnosis: ApiFlowDiagnosis
 
 /** Build the durable report shown in the Pi transcript. */
 export function createReport(state: ApiFlowState): ApiFlowReportData {
-	if (!state.api || !state.diagnosis) throw new Error("APIFlow 状态尚未完成");
+	if (!state.api || !state.diagnosis) throw new Error("ContractProbe 状态尚未完成");
 	if (!state.api.baseUrl) throw new Error("OpenAPI servers[0].url 缺失");
 	return {
 		goal: state.goal,

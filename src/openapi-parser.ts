@@ -39,7 +39,7 @@ export type OpenApiSecurityScheme =
 	| { kind: "authorization" }
 	| { kind: "unsupported"; reason: string };
 
-/** One documented operation that APIFlow cannot read, kept so callers can report it. */
+/** One documented operation that ContractProbe cannot read, kept so callers can report it. */
 export type OpenApiSkippedEndpoint = {
 	/** `"POST /orders"`, or just the path when the whole path item is unreadable. */
 	target: string;
@@ -70,7 +70,7 @@ export function getSensitiveRequestNames(api: OpenApiSummary): {
 	return { headerNames, queryNames };
 }
 
-/** Load the small OpenAPI 3.x subset needed by the APIFlow planner. */
+/** Load the small OpenAPI 3.x subset needed by the ContractProbe planner. */
 export async function loadOpenApi(openApiPath: string): Promise<OpenApiSummary> {
 	const value: unknown = JSON.parse(await readFile(openApiPath, "utf8"));
 	return parseOpenApi(value);

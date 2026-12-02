@@ -58,7 +58,7 @@ export function renderMarkdown(results: readonly ScenarioResult[]): string {
 		} | ${result.defectDetected ? "检出" : "漏报"} | ${result.failingStep ?? "-"} |`,
 	);
 	return [
-		"# APIFlow 确定性内核检测基准",
+		"# ContractProbe 确定性内核检测基准",
 		"",
 		`检出 ${detected}/${results.length}，正常服务误报 ${falsePositives}/${results.length}。`,
 		"",
