@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      # The lockfile is authoritative: peer packages are installed below, not by resolution.
+      - run: npm ci --legacy-peer-deps --no-audit --no-fund
+
+      # Type checking needs the pi host packages. They are not published alongside this project, so
+      # the step is best effort and the type check only runs when it worked. The tests and the
+      # benchmark below never depend on it.
+      - name: Install pi host packages
+        id: host
+        continue-on-error: true
+        run: >-
+          npm install --no-save --no-package-lock
+          @earendil-works/pi-coding-agent@1.6.0
+          @earendil-works/pi-tui@1.6.0
+          typebox@1.3.27
+
+      - name: Type check
+        if: steps.host.outcome == 'success'
+        run: npm run check
+
+      # Host-integration tests skip themselves when the pi packages are absent.
+      - name: Tests
+        run: npm test
+
+      # Deterministic kernel benchmark: 12 defects must be detected and the correct service must
+      # raise no false alarm. It exits non-zero on regression, so this is a real gate.
+      - name: Kernel benchmark
+        run: npm run benchmark
+
+      # Pipeline check for the model harness: hand-written plans instead of model calls, no API key.
+      - name: Model harness pipeline check
+        run: npm run eval:mock
+
+      # A run that silently rewrote its own report means the committed numbers are stale.
+      - name: Fail when a checked-in report changed
+        run: git diff --exit-code
