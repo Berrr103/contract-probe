@@ -1,0 +1,85 @@
+# APIFlow Extension 架构
+
+## 问题
+
+LLM 能根据接口文档设计业务流程，但自由文本计划不能安全地直接驱动 HTTP；普通测试程序能稳定判断结果，却要求开发者提前写死每个流程。
+
+例如“检测超额退款”需要模型理解应该先登录、创建订单、保存订单 ID，再发起大于订单金额的退款。但返回状态是否为 400、金额是否超限，必须由程序确定性判断。
+
+## 方案
+
+```text
+用户 /api-test <goal>
+        ↓
+Pi 当前 Session 和当前模型
+        ↓
+inspect_api_spec
+        ↓ OpenAPI facts
+模型生成结构化 TestPlan
+        ↓
+execute_api_test
+        ├─ Plan Parser
+        ├─ OpenAPI Validator
+        ├─ HTTP Executor
+        ├─ Variable Store
+        └─ Assertion Engine
+        ↓ PlanRun
+模型复核失败，必要时最多修订一次
+        ↓
+submit_api_diagnosis
+        ↓
+Session 自定义状态 + TUI 报告
+```
+
+## Pi 提供什么
+
+- `ExtensionAPI`：注册命令、工具、事件和自定义渲染器；
+- 当前 Session：模型、Provider、上下文和分支；
+- Agent Loop：模型响应、工具执行、ToolResult 回传和后续 Turn；
+- Session JSONL：`appendEntry` 保存 APIFlow 状态和最终报告；
+- TUI：展示工具调用和持久报告。
+
+APIFlow 不再创建 `new Agent()`，不再固定 DeepSeek，也不再实现自己的外层 Agent 循环。
+
+## APIFlow 提供什么
+
+| 模块 | 职责 |
+|---|---|
+| `src/extension.ts` | 注册 `/api-test`、三个工具、Session 生命周期和报告渲染 |
+| `src/extension-state.ts` | 工作流状态机、两次执行上限、诊断一致性和分支恢复 |
+| `src/extension-schemas.ts` | 模型工具参数的 TypeBox Schema |
+| `src/openapi-parser.ts` | 把不可信 OpenAPI JSON 收窄为接口事实：解本地 `$ref`、按接口容错、记录跳过清单与请求体编码 |
+| `src/plan-loader.ts` | 校验模型提交的 `TestPlan` |
+| `src/plan-validator.ts` | 检查路径、方法、认证、请求体、状态码、JSON Path、变量来源，以及字段断言与 response schema 的路径和类型 |
+| `src/executor.ts` | 顺序执行有状态 HTTP 流程，按接口声明的媒体类型编码 JSON/表单/multipart/原始字节，二进制响应只记元信息 |
+| `src/binary-part.ts` | 解析计划里的合成文件零件 `{bytes, filename, contentType}` 并生成确定性内容 |
+| `src/variable-store.ts` | 保存并解析跨步骤变量 |
+| `src/assertion-engine.ts` | 执行确定性断言 |
+| `src/redaction.ts` | 对请求和响应中的敏感字段脱敏 |
+
+## 为什么是三个工具
+
+`inspect_api_spec` 把规范读取变成明确阶段，防止模型在没有接口事实时编造路径。
+
+`execute_api_test` 是受约束的副作用边界。模型只能提交结构化计划，程序校验通过后才发送请求。
+
+`submit_api_diagnosis` 是终止边界。它校验结论与最新运行是否一致，例如失败运行不能提交 `passed`，并把结果写入 Session。
+
+## 状态与分支
+
+每次状态变化通过 `pi.appendEntry("api-flow-state", state)` 保存。状态里包含每次提交的计划（`PlanRun.plan`，请求头、body 和 path query 已脱敏，敏感断言期望值以哈希保存，变量保持未替换）、未脱敏计划的哈希（`PlanRun.planFingerprint`）和它的执行结果，所以修订判定可以比较两次的断言，并确认第二次计划确实发生了变化。状态格式版本为 4；旧版本或不满足要求的条目在恢复时被丢弃。
+
+扩展在 `session_start` 和 `session_tree` 时只扫描当前活动分支的 `getBranch()`，恢复最后一条有效状态。因此从旧消息分叉后，APIFlow 会恢复该分支当时的测试状态，而不是读取已放弃分支的结果。
+
+最终报告使用 `api-flow-report` 自定义条目。它不进入模型上下文，但会持久化并由 TUI Renderer 展示。
+
+## 约束
+
+1. 没有 `/api-test` 状态时，三个工具拒绝运行。
+2. 没有检查 OpenAPI 时，执行工具拒绝运行。
+3. 模型计划必须同时通过结构校验和 OpenAPI 交叉校验（路径/方法、认证、必需参数、请求体编码与 schema 子集、状态码、字段断言与 response schema、JSON Path、变量来源）；引用了跳过清单里的接口时，错误信息直接给出跳过原因。
+4. 一次工作流最多真实执行两次，防止无限重试和接口副作用累积。
+5. `passed` 只能对应通过的最新运行；缺陷结论只能对应失败运行。
+6. 第二次计划不得丢弃或放宽第一次已失败的断言：按步骤 id 与断言目标（kind + JSON Path）匹配，`status`/`field_equals` 期望值必须相同，`number_lte` 只能更小。校验在执行前（`validateRevision`），`recordRun` 再次执行同一检查；提交 `plan_failed_after_revision` 时第二次计划还必须与第一次不同。
+7. `servers[0].url` 必须是绝对 http(s) URL，不能包含用户信息、模板变量、查询参数或 fragment；查询参数应放进测试计划的请求路径。
+8. 计划执行会调用真实接口，可能产生数据；工具声明为开放世界且可能有副作用。
