@@ -1,6 +1,7 @@
 node_modules/
 __pycache__/
 *.pyc
+.idea/
 
 # Model-eval output that is not evidence: the mock pipeline check and the aborted first run
 # (its latency was measured to response headers only, and deepseek-v4-pro never connected).

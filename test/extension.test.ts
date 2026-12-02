@@ -111,7 +111,16 @@ test("提交最终诊断后 execute_api_test 不再发送真实请求", { skip: 
 	await inspect.execute("inspect", {});
 	const plan = {
 		name: "ping",
-		steps: [{ id: "ping", method: "GET", path: "/ping", assertions: [{ kind: "status", expected: 200 }] }],
+		// A passed diagnosis needs a field assertion on a JSON response, not only a status code.
+		steps: [{
+			id: "ping",
+			method: "GET",
+			path: "/ping",
+			assertions: [
+				{ kind: "status", expected: 200 },
+				{ kind: "field_equals", path: "$.ok", expected: true },
+			],
+		}],
 	};
 	await execute.execute("first", plan);
 	await diagnose.execute("diagnosis", { kind: "passed", analysis: "通过" });
