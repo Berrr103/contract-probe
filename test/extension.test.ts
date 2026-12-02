@@ -10,7 +10,7 @@ import type {
 	ExtensionCommandContext,
 } from "@earendil-works/pi-coding-agent";
 
-import { API_FLOW_STATE_ENTRY } from "../src/extension-state.ts";
+import { API_FLOW_STATE_ENTRY } from "../src/workflow-state.ts";
 
 type CommandHandler = (args: string, ctx: ExtensionCommandContext) => Promise<void>;
 type ToolRunner = { execute: (toolCallId: string, params: unknown) => Promise<unknown> };

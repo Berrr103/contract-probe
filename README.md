@@ -2,9 +2,75 @@
 
 [![CI](https://github.com/Berrr103/contract-probe/actions/workflows/ci.yml/badge.svg)](https://github.com/Berrr103/contract-probe/actions/workflows/ci.yml)
 
-一个 Pi Coding Agent 扩展：在 Pi 会话里输入测试目标，模型读取 OpenAPI 生成测试计划，由确定性的 TypeScript 执行器真实发请求、传变量、判定断言，最后把接口缺陷或计划错误写进当前 Session。
+一个基于 Pi Coding Agent 的 OpenAPI 有状态契约测试插件。模型只写计划，判定由确定性内核完成。
+
+它的第一入口是 Pi：用户在会话中输入 `/api-test <目标>`，Pi 的 Agent Loop 负责驱动模型和工具，ContractProbe 负责把每次副作用限制在经过校验的结构化计划内。CLI、Docker 和 GitHub Action 是同一内核的自动化入口，用来做 CI、复现和离线验证，不是产品的主要交互界面。
 
 它要解决的不是"接口能不能访问"，而是有状态业务流程的契约验证——登录取 Token、创建订单、保存订单 ID、发起累计退款，再判断实现有没有违反 OpenAPI 约定。`100.01 > 100` 这类判断不经过模型，结果可复现、失败可归因。
+
+同一个内核有两个前端，Pi 扩展是产品前端，CLI 是自动化前端：
+
+| 前端 | 依赖 | 结论从哪来 | 适合 |
+|---|---|---|---|
+| **Pi 扩展** | Pi Coding Agent | 模型提交诊断，程序校验一致性 | 在会话里边聊边测（主要入口） |
+| CLI | 零运行时依赖 | 确定性执行结果直接推导 | 本地验证、CI 门禁、容器 |
+
+## 在 Pi 里使用
+
+在仓库根目录先安装依赖并验证：
+
+```powershell
+npm ci
+npm run check
+npm test
+```
+
+然后加载扩展：
+
+```powershell
+pi -e ./src/extension.ts
+```
+
+在 Pi 会话中输入：
+
+```text
+/api-test 检查是否存在超额退款
+```
+
+扩展会让 Pi 的 Agent Loop 依次调用三个工具：
+
+```text
+inspect_api_spec → execute_api_test → submit_api_diagnosis
+```
+
+其中 `inspect_api_spec` 把 OpenAPI 收窄成模型可用的接口事实，`execute_api_test` 是唯一的真实 HTTP 副作用边界，`submit_api_diagnosis` 会把最终报告写回当前 Session，并由 TUI renderer 展示。状态通过 `appendEntry` 持久化，切换会话分支时只恢复当前分支的状态。完整的 Pi 接入说明见 [PI-INTEGRATION.md](./PI-INTEGRATION.md)。
+
+## 30 秒验证内核
+
+终端一，启动带缺陷的 Demo 服务：
+
+```bash
+node src/demo-api-cli.ts --defect allow-excessive-refund
+```
+
+终端二，跑一份计划并在缺陷服务上验证：
+
+```bash
+node src/cli.ts run --spec demo/openapi.json --plan examples/excessive-refund.json --html report.html
+```
+
+预期：三步执行到"超额退款"，服务返回 200 而规范要求 400，报告判定"确认接口缺陷"，退出码 1。
+
+不需要 `npm install`，不需要 API Key。CLI 只依赖 Node 22.19+ 自带的类型擦除。
+
+不在 Pi 中时，也可以用 CLI 或 Docker 做自动化验证：
+
+```bash
+docker compose up --build
+docker compose cp probe:/reports/report.html ./report.html
+```
+
+命令行参数、退出码、模型配置和 CI 用法见 [CLI.md](./CLI.md)。
 
 ## 实测结果
 
@@ -19,47 +85,37 @@
 
 两点必须说明。第一，这个分数衡量的是"把规范描述翻译成可执行断言"的能力：Demo 规范把正确行为写得很明确（例如"已取消的订单不能发货，必须返回 409"），所以它不是"发现规范里没写的隐藏缺陷"。第二，每格只有 3 次，temperature 设为 0 也不保证可复现——补跑同一缺陷 6 次，两次误报都没有重现。详细口径见 [EVALUATION.md](./EVALUATION.md)。
 
-## 快速演示
-
-终端一，启动带"允许超额退款"缺陷的 Demo API：
-
-```powershell
-npm run demo -- --defect allow-excessive-refund
-```
-
-终端二，加载扩展启动 Pi：
-
-```powershell
-pi -e ./src/extension.ts
-```
-
-在 Pi 中输入：
-
-```text
-/api-test 检测超额退款
-```
-
-扩展会依次查找 `openapi.json`、`swagger.json`、`docs/openapi.json`、`demo/openapi.json`，并用 OpenAPI 的 `servers[0].url` 作为测试地址。
+规范兼容性（`npm run compat`，见 [COMPATIBILITY.md](./COMPATIBILITY.md)）：仓库自带的 Demo 与一份 FastAPI 0.136.3 真实生成的规范，11/11 与 8/8 个操作全部可执行，并且都能合成出通过校验的最小计划；9 个 OpenAPI 特性夹具（远程 `$ref`、3.1 联合类型、自引用 schema、mutualTLS、webhooks 等）全部符合各自声明的期望。`compat/specs/` 还收录了 Petstore 真实规范，并记录了其相对 `servers.url` 与当前严格 URL 策略的兼容性边界。
 
 ## 一次运行发生什么
 
-1. `/api-test` 建立本次工作流状态并要求当前 Agent 开始测试。
-2. 模型调用 `inspect_api_spec`，获得允许使用的路径、方法、Schema 和响应约定。
-3. 模型调用 `execute_api_test` 提交结构化计划。
-4. 程序先按 OpenAPI 校验计划，再真实发送 HTTP 请求、保存变量、执行断言。
-5. 计划写错时模型最多修订并再执行一次；接口违反规范时直接确认缺陷。
-6. 模型调用 `submit_api_diagnosis`，扩展把最终报告写入当前 Session。
-
 ```text
-Pi Coding Agent
-  └─ ContractProbe Extension
-       ├─ /api-test
-       ├─ inspect_api_spec
-       ├─ execute_api_test
-       └─ submit_api_diagnosis
+              ┌──────────────────┐
+用户          │ CLI              │   Pi 会话
+              │ run / test       │   /api-test
+              └────────┬─────────┘
+                       │
+              ┌────────▼─────────┐
+              │ workflow.ts      │   两个前端共用的编排层
+              └────────┬─────────┘
+        ┌──────────────┼──────────────┐
+        │              │              │
+   OpenAPI 事实    计划校验        重试状态机
+   openapi-parser  plan-validator  workflow-state
+        │              │              │
+        └──────────────▼──────────────┘
+                 ┌───────────┐
+                 │ executor  │  真实发请求、传变量、跑断言
+                 └─────┬─────┘
+                       │
+              ┌────────▼─────────┐
+              │ 报告             │  文本 / JSON / 单文件 HTML
+              └──────────────────┘
 ```
 
-Pi 负责模型、Provider、Agent Loop、工具结果回传、Session 持久化和 TUI；这个扩展只负责 OpenAPI 约束、HTTP 执行、变量传递、断言和诊断规则。旧实现自己创建 `Agent` 并管理 Planner/Reviewer，能跑，但没用到 Coding Agent 的会话与扩展生命周期。
+在 Pi 里，模型仍是三步：`inspect_api_spec` 拿事实、`execute_api_test` 提交结构化计划、`submit_api_diagnosis` 提交结论。程序在第二步前把计划与 OpenAPI 交叉校验，在第三步校验结论与最新执行是否一致。
+
+CLI 把这三步压成一个进程内的循环：读规范 → 让 planner 出计划 → 校验 → 执行 → 必要时带着上一次的真实结果再生成一次 → 从执行结果推导结论。**被静态拒绝的计划不算一次执行**，因为它没有发出任何请求。
 
 ## 支持范围
 
@@ -79,17 +135,23 @@ Pi 负责模型、Provider、Agent Loop、工具结果回传、Session 持久化
 
 ## 诊断规则
 
-提交 `passed` 时，返回 JSON 的成功步骤必须至少有一条字段断言。只校验状态码的测试能通过任何响应体，证明不了接口正确，因此会被拒绝；二进制响应不受此限制。
+扩展里，提交 `passed` 要求返回 JSON 的成功步骤至少有一条字段断言：只校验状态码的测试能通过任何响应体，证明不了接口正确。二进制响应不受此限制。
+
+CLI 里，结论由执行结果直接推导：全部断言通过即 `passed`，确定性断言失败即 `confirmed_api_defect`，两次都没能形成可判定结果则报告证据不足而不是通过。代价是计划本身写错时会被记为误报，这个取舍写在 [CLI.md](./CLI.md) 的边界一节。
 
 ## 开发验证
 
 ```powershell
-npm run verify       # 类型检查 + 132 个测试
+npm run verify       # 核心类型检查 + 161 个测试（2 个宿主集成用例在未安装 Pi 包时跳过）
+npm run check        # 含扩展的完整类型检查，需要 Pi 宿主包
 npm run benchmark    # 12 个预埋缺陷的确定性内核基准
+npm run compat       # 解析器/校验器对一组规范的覆盖率与跳过原因
 npm run eval:model   # 模型评测，需要 DEEPSEEK_API_KEY
 npm run eval:mock    # 用示例计划检查评测流程，不调用模型
 ```
 
-CI 跑 `verify`、`benchmark`、`eval:mock`，并在报告文件被改写时失败，防止仓库里的数字过期。
+CI 跑 `check:core`、测试、基准、评测管线和 CLI 端到端（真实进程、真实退出码），并在提交进去的报告文件被改写时失败，防止仓库里的数字过期。`check:core` 不需要 Pi 宿主包，所以核心永远是可验证的；`check` 是尽力而为，因为宿主包不随项目发布。
 
-代码入口是 [src/extension.ts](./src/extension.ts)，设计边界见 [ARCHITECTURE.md](./ARCHITECTURE.md)，产品范围见 [PRD.md](./PRD.md)，评测口径见 [EVALUATION.md](./EVALUATION.md)。
+## 文档
+
+代码入口是 [src/extension.ts](./src/extension.ts)（Pi 产品入口）和 [src/cli.ts](./src/cli.ts)（自动化入口），共用内核在 [src/workflow.ts](./src/workflow.ts)。设计边界见 [ARCHITECTURE.md](./ARCHITECTURE.md)，Pi 接入细节见 [PI-INTEGRATION.md](./PI-INTEGRATION.md)，产品范围见 [PRD.md](./PRD.md)，评测口径见 [EVALUATION.md](./EVALUATION.md)，规范兼容性见 [COMPATIBILITY.md](./COMPATIBILITY.md)，逐段读代码见 [READING-GUIDE.md](./READING-GUIDE.md)。

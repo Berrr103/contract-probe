@@ -1,0 +1,46 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "mutual TLS",
+    "version": "1.0.0",
+    "description": "mutualTLS 安全方案"
+  },
+  "x-contract-probe": { "parse": "accepted", "endpoints": 1, "skipped": { "security": 1 }, "plan": "all" },
+  "servers": [{ "url": "https://127.0.0.1:3000" }],
+  "components": {
+    "securitySchemes": {
+      "clientCert": { "type": "mutualTLS" }
+    }
+  },
+  "paths": {
+    "/public": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": { "type": "object", "properties": { "ok": { "type": "boolean" } } }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/private": {
+      "get": {
+        "security": [{ "clientCert": [] }],
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": { "type": "object", "properties": { "ok": { "type": "boolean" } } }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

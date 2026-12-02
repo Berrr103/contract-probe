@@ -1,0 +1,32 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "path level parameters",
+    "version": "1.0.0",
+    "description": "路径级共享参数：path、header、cookie、query 四种位置"
+  },
+  "x-contract-probe": { "parse": "accepted", "endpoints": 1, "skipped": {}, "plan": "all" },
+  "servers": [{ "url": "http://127.0.0.1:3000" }],
+  "paths": {
+    "/items/{id}": {
+      "parameters": [
+        { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } },
+        { "name": "X-Tenant", "in": "header", "required": true, "schema": { "type": "string" } },
+        { "name": "session", "in": "cookie", "required": true, "schema": { "type": "string" } },
+        { "name": "page", "in": "query", "required": true, "schema": { "type": "integer", "minimum": 1 } }
+      ],
+      "get": {
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": { "type": "object", "properties": { "id": { "type": "string" } } }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

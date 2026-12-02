@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import test from "node:test";
 
-import type { SessionEntry } from "@earendil-works/pi-coding-agent";
+import type { SessionEntryLike } from "../src/session-entry.ts";
 
 import {
 	API_FLOW_STATE_ENTRY,
@@ -13,7 +13,7 @@ import {
 	recordRun,
 	restoreApiFlowState,
 	validateRevision,
-} from "../src/extension-state.ts";
+} from "../src/workflow-state.ts";
 import { loadOpenApi } from "../src/openapi-parser.ts";
 import type { OpenApiSummary } from "../src/openapi-parser.ts";
 import { redactTestPlan, planFingerprint } from "../src/redaction.ts";
@@ -112,7 +112,7 @@ test("传输或计划错误不能确认为接口缺陷", () => {
 test("从当前分支恢复最后一条有效状态", () => {
 	const first = createApiFlowState("第一个目标", "openapi.json");
 	const latest = createApiFlowState("最新目标", "demo/openapi.json");
-	const entries: SessionEntry[] = [
+	const entries: SessionEntryLike[] = [
 		customEntry(first, "one"),
 		customEntry({ broken: true }, "broken"),
 		customEntry({ ...first, version: 2 }, "old-version"),
@@ -364,7 +364,7 @@ function createRun(passed: boolean): PlanRun {
 	};
 }
 
-function customEntry(data: unknown, id: string): SessionEntry {
+function customEntry(data: unknown, id: string): SessionEntryLike {
 	return {
 		type: "custom",
 		id,
@@ -372,5 +372,5 @@ function customEntry(data: unknown, id: string): SessionEntry {
 		timestamp: "2026-11-30T00:00:00.000Z",
 		customType: API_FLOW_STATE_ENTRY,
 		data,
-	};
+	} as SessionEntryLike;
 }

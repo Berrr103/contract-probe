@@ -1,0 +1,46 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "recursive schema",
+    "version": "1.0.0",
+    "description": "$ref 自引用 schema（树形结构）"
+  },
+  "x-contract-probe": { "parse": "accepted", "endpoints": 1, "skipped": {}, "plan": "all" },
+  "servers": [{ "url": "http://127.0.0.1:3000" }],
+  "components": {
+    "schemas": {
+      "Node": {
+        "type": "object",
+        "required": ["value"],
+        "properties": {
+          "value": { "type": "string" },
+          "child": { "$ref": "#/components/schemas/Node" }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/nodes": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/Node" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "created",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Node" }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

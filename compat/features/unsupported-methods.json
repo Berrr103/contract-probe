@@ -1,0 +1,29 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "unsupported methods",
+    "version": "1.0.0",
+    "description": "HEAD / OPTIONS / TRACE 操作"
+  },
+  "x-contract-probe": { "parse": "accepted", "endpoints": 1, "skipped": { "http_method": 3 }, "plan": "all" },
+  "servers": [{ "url": "http://127.0.0.1:3000" }],
+  "paths": {
+    "/ping": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": { "type": "object", "properties": { "ok": { "type": "boolean" } } }
+              }
+            }
+          }
+        }
+      },
+      "head": { "responses": { "200": { "description": "ok" } } },
+      "options": { "responses": { "200": { "description": "ok" } } },
+      "trace": { "responses": { "200": { "description": "ok" } } }
+    }
+  }
+}

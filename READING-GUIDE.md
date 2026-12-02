@@ -2,7 +2,7 @@
 
 给"想读懂这份 AI 生成的代码"的人用。顺序按依赖方向排，不按目录字母排：先看数据长什么样，再看无依赖的确定性内核，再看向上组装的执行器，然后看把不可信输入收窄的校验器，最后看 Pi 接线。
 
-规模：`src/` 13 个文件约 1700 行，`test/` 8 个文件约 780 行。一天可读完。
+规模：`src/` 25 个文件约 5000 行，`test/` 21 个文件约 3300 行。核心一天可读完，`eval/` 和 `demo/` 按需再看。
 
 ## 阅读原则
 
@@ -27,7 +27,7 @@
 
 先手读这两个 JSON，比读代码更有效。TypeScript 类型只是这两个 JSON 的形状描述。
 
-读这两个 JSON 时先记住一个时间顺序，它决定后面所有校验规则的样子：**计划先被静态校验，再被真实执行。** 校验的时候还没有发出任何请求（`src/extension.ts:115-118`），所以计划里写的是 `{{orderId}}` 这种未替换的变量，而不是真实 ID。
+读这两个 JSON 时先记住一个时间顺序，它决定后面所有校验规则的样子：**计划先被静态校验，再被真实执行。** 校验的时候还没有发出任何请求（`src/extension.ts` 的 `execute_api_test` 先调 `validatePlanAgainstOpenApi` 与 `validateRevision`），所以计划里写的是 `{{orderId}}` 这种未替换的变量，而不是真实 ID。
 
 自测：`excessive-refund.json` 第三步的路径是 `/orders/{{orderId}}/refund`，而 OpenAPI 里写的是 `/orders/{orderId}/refund`。校验器要判断这两者是"同一个接口"，但此时 `orderId` 还没有值。它凭什么能判定？
 
@@ -47,17 +47,17 @@
 
 | 文件 | 行数 | 读的重点 |
 |---|---|---|
-| `src/json-path.ts` | 24 | `$` 和 `$.a.b` 的正则守门；遍历时对非对象返回 `undefined` |
-| `src/variable-store.ts` | 57 | 整串占位符保留原始类型（`{{amount}}` 可以是数字）；嵌在字符串里才 `String()`；对象不能嵌进字符串 |
-| `src/assertion-engine.ts` | 68 | 四种断言的 `switch`；`jsonValuesEqual` 是手写深比较 |
-| `src/redaction.ts` | 82 | 五组脱敏函数；`isSensitiveKey` 先去掉 `-`/`_` 再匹配 |
-| `src/binary-part.ts` | 50 | 计划里的合成文件零件 `{bytes, filename, contentType}`；上限与确定性内容 |
+| `src/json-path.ts` | 38 | `$` 和 `$.a.b` 的正则守门；遍历时对非对象返回 `undefined` |
+| `src/variable-store.ts` | 89 | 整串占位符保留原始类型（`{{amount}}` 可以是数字）；嵌在字符串里才 `String()`；对象不能嵌进字符串 |
+| `src/assertion-engine.ts` | 71 | 四种断言的 `switch`；`jsonValuesEqual` 是手写深比较 |
+| `src/redaction.ts` | 195 | 五组脱敏函数；`isSensitiveKey` 先去掉 `-`/`_` 再匹配；`redactedValueMatches` 用于比较哈希过的断言期望值 |
+| `src/binary-part.ts` | 51 | 计划里的合成文件零件 `{bytes, filename, contentType}`；上限与确定性内容 |
 
 自测：如果先 `variables.set` 再跑断言（顺序反过来），哪里会坏？（提示：失败步骤会污染后续步骤的变量）
 
 ## 第 3 段：执行内核
 
-**`src/executor.ts`**（230 行）— 全项目最值得精读的文件，分两次读。
+**`src/executor.ts`**（352 行）— 全项目最值得精读的文件，分两次读。
 
 第一次读 `executePlan`：外层循环、首个失败即停、`passed` 的计算。
 
@@ -85,34 +85,47 @@
 
 | 文件 | 行数 | 读的重点 |
 |---|---|---|
-| `src/openapi-parser.ts` | 400 | 文件边界。解本地 `$ref`（带循环截断）、按接口容错并记录跳过原因、选定请求体编码（JSON/表单）；`getSensitiveRequestNames` 为什么在这个文件（脱敏需要的名字来自规范） |
-| `src/plan-loader.ts` | 154 | 计划边界。`parseTestPlan(value: unknown)` 逐层 `requireX`，这是 TypeBox 之外的第二道校验 |
-| `src/plan-validator.ts` | 约 250 | 交叉校验。`matchesPath` 的 `{param}` 通配、认证要求、必填 body/header/query/cookie、请求体 schema 的 `required`/类型/数值下限、状态码断言必须在规范声明过的响应里、字段断言路径和期望类型对照 response schema、`{{变量}}` 必须先由前序 `save` 定义 |
+| `src/openapi-parser.ts` | 493 | 文件边界。解本地 `$ref`（带循环截断）、按接口容错并记录跳过原因、选定请求体编码（JSON/表单）；`getSensitiveRequestNames` 为什么在这个文件（脱敏需要的名字来自规范） |
+| `src/plan-loader.ts` | 168 | 计划边界。`parseTestPlan(value: unknown)` 逐层 `requireX`，这是 TypeBox 之外的第二道校验 |
+| `src/plan-validator.ts` | 536 | 交叉校验。`matchesPath` 的 `{param}` 通配、认证要求、必填 body/header/query/cookie、请求体 schema 的 `required`/类型/数值下限、状态码断言必须在规范声明过的响应里、字段断言路径和期望类型对照 response schema、`{{变量}}` 必须先由前序 `save` 定义 |
 
 动手：在计划里写一个不存在的路径，分别走 `parseTestPlan` 和 `validatePlanAgainstOpenApi`，看是哪一层先抛。
 
-自测：`extension-schemas.ts` 的 TypeBox 和 `plan-loader.ts` 看起来重复，为什么两次都要？（一次在工具层挡住模型，一次在纯函数层保证任何调用方都安全 —— 包括测试和以后的 CLI）
+自测：`extension-schemas.ts` 的 TypeBox 和 `plan-loader.ts` 看起来重复，为什么两次都要？（一次在工具层挡住模型，一次在纯函数层保证任何调用方都安全 —— 包括测试和现在的 CLI：`src/planner/prompt.ts` 返回的 JSON 同样要过 `parseTestPlan`）
 
 ## 第 5 段：Pi 接线
 
 放在最后读，因为这一层只做组装和分发。
 
-1. **`src/extension-schemas.ts`**（56 行）— 模型的工具参数 schema。对照 `types.ts` 看差异：这里 `expected: Type.Unknown()`，因为任意 JSON 值无法在 TypeBox 里完整表达。
-2. **`src/extension-state.ts`**（约 200 行）— 真正的业务规则全在 `recordRun` / `recordDiagnosis` 的 `throw` 里：最多执行两次、`passed` 只能对应通过的运行、`confirmed_api_defect` 只能对应 `assertion_failure`、`plan_failed_after_revision` 必须发生在第二次之后且第二次计划与第一次不同、修订不得丢弃或放宽已失败的断言（`validateRevision`）。`parseStoredState` 是第三条信任边界（Session JSONL，状态版本 4，包含脱敏后的计划和深度校验的 OpenAPI 摘要）。
-3. **`src/extension.ts`**（221 行）— 胶水层。按 `registerCommand` → 三个 `registerTool` → `registerEntryRenderer` 的顺序读。重点看 `buildWorkflowPrompt` 那几行：提示词只是引导，真正的强制在 `extension-state.ts` 和 `plan-validator.ts`。
+1. **`src/extension-schemas.ts`**（62 行）— 模型的工具参数 schema。对照 `types.ts` 看差异：这里 `expected: Type.Unknown()`，因为任意 JSON 值无法在 TypeBox 里完整表达。
+2. **`src/workflow-state.ts`**（512 行）— 真正的业务规则全在 `recordRun` / `recordDiagnosis` 的 `throw` 里：最多执行两次、`passed` 只能对应通过的运行、`confirmed_api_defect` 只能对应 `assertion_failure`、`plan_failed_after_revision` 必须发生在第二次之后且第二次计划与第一次不同、修订不得丢弃或放宽已失败的断言（`validateRevision`）。`parseStoredState` 是第三条信任边界（Session JSONL，状态版本 4，包含脱敏后的计划和深度校验的 OpenAPI 摘要）。CLI 也复用这个文件，所以它只依赖 `session-entry.ts` 里的结构化类型，不依赖 Pi。
+3. **`src/extension.ts`**（236 行）— 胶水层。按 `registerCommand` → 三个 `registerTool` → `registerEntryRenderer` 的顺序读。重点看 `buildWorkflowPrompt` 那几行：提示词只是引导，真正的强制在 `workflow-state.ts` 和 `plan-validator.ts`。
 
 自测：把 `MAX_EXECUTIONS` 从 2 改成 1，哪些测试会挂？哪些规则靠提示词、哪些靠代码？
 
 补充：`PlanRun` 现在携带提交的计划（`run.plan`）、未脱敏计划的哈希（`run.planFingerprint`）和执行结果；修订判定比较两次的断言，`plan_failed_after_revision` 还要求两次计划的哈希不同。`StepResult` 只记录执行到的步骤，所以判定用 `plan.steps[i]` 与 `steps[i]` 按索引对应。
 
-## 第 6 段：验证与评测
+## 第 6 段：另一个前端
 
-1. `src/demo-api.ts`（206 行）+ `src/demo-api-cli.ts`（30 行）— 四个可独立开关的预埋缺陷，是理解"缺陷长什么样"的最短路径
+如果只想跑起来，读这一段就够了。
+
+1. **`src/workflow.ts`**（约 300 行）— `executeSinglePlan` 与 `runWorkflow`。看清"计划被静态拒绝"和"执行后失败"是两条不同的路径：前者不消耗执行次数、不产生副作用。
+2. **`src/cli.ts`**（约 300 行）+ **`src/cli/args.ts`** — 参数、退出码、报告写出。退出码是接口的一部分，2 不等于成功。
+3. **`src/planner/`** — `chat.ts` 只做 HTTP 和 JSON 提取；`prompt.ts` 决定把上一次的什么信息喂回去。
+4. **`src/report-html.ts`** — 所有外部字符串都过 `escapeHtml`；报告不加载任何外部资源。
+
+自测：`runWorkflow` 里为什么先 `preparePlan` 再 `executePrepared`，而不是合并成一个函数？（提示：`validateRevision` 必须在第一个请求之前跑完）
+
+## 第 7 段：验证与评测
+
+1. `src/demo-api.ts`（430 行）+ `src/demo-api-cli.ts`（30 行）— 四个可独立开关的预埋缺陷，是理解"缺陷长什么样"的最短路径
 2. 测试按此顺序读：
    - `test/executor.test.ts` — 一次有状态执行
    - `test/defect-scenarios.test.ts` — 四个缺陷场景的参数化测试
-   - `test/extension-state.test.ts` — 状态机规则
+   - `test/workflow-state.test.ts` — 状态机规则
+   - `test/workflow.test.ts` — 完整循环：通过、缺陷、计划被拒绝、修订后仍失败
    - `test/plan-validator.test.ts` — 交叉校验
+   - `test/compat.test.ts` — 跳过原因分类、最小计划合成、特性夹具的声明与实测是否一致
    - `test/extension.test.ts` — 用假 `ExtensionAPI` 驱动真实扩展
 3. `EVALUATION.md` — 特别注意"尚未测量"那一节，这是这个项目唯一诚实的数据边界
 

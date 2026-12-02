@@ -1,9 +1,8 @@
-import type { SessionEntry } from "@earendil-works/pi-coding-agent";
-
 import { getSensitiveRequestNames } from "./openapi-parser.ts";
 import type { OpenApiEndpoint, OpenApiSecurityScheme, OpenApiSummary } from "./openapi-parser.ts";
 import { parseTestPlan } from "./plan-loader.ts";
 import { redactUrl, redactedValueMatches } from "./redaction.ts";
+import type { SessionEntryLike } from "./session-entry.ts";
 import type { JsonValue, PlanRun, TestAssertion, TestPlan } from "./types.ts";
 
 export const API_FLOW_STATE_ENTRY = "api-flow-state";
@@ -44,8 +43,8 @@ export function createApiFlowState(goal: string, specPath: string): ApiFlowState
  * an older entry. Falling back would restore a smaller run count (or a pre-diagnosis state) and let the
  * workflow exceed MAX_EXECUTIONS or reopen a finished test. The user must start a new /api-test instead.
  */
-export function restoreApiFlowState(entries: readonly SessionEntry[]): ApiFlowState | undefined {
-	let latest: SessionEntry | undefined;
+export function restoreApiFlowState(entries: readonly SessionEntryLike[]): ApiFlowState | undefined {
+	let latest: SessionEntryLike | undefined;
 	for (const entry of entries) {
 		if (entry.type !== "custom" || entry.customType !== API_FLOW_STATE_ENTRY) continue;
 		latest = entry;
@@ -498,7 +497,7 @@ function isSameOrStricter(candidate: TestAssertion, failed: TestAssertion): bool
 	}
 }
 
-function describeAssertion(assertion: TestAssertion): string {
+export function describeAssertion(assertion: TestAssertion): string {
 	switch (assertion.kind) {
 		case "status":
 			return `status ${assertion.expected}`;

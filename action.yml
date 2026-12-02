@@ -1,0 +1,112 @@
+name: ContractProbe
+description: Verify stateful API behaviour against an OpenAPI spec and publish an HTML report
+author: Berrr103
+
+branding:
+  icon: shield
+  color: blue
+
+inputs:
+  spec:
+    description: Path to the OpenAPI 3.x JSON file in the checked-out repository
+    required: true
+  goal:
+    description: What to verify, e.g. "reject refunds larger than the order amount"
+    required: true
+  base-url:
+    description: Override OpenAPI servers[0].url, e.g. a staging URL from the workflow
+    required: false
+  plan:
+    description: Run this recorded plan instead of calling a model (offline, deterministic)
+    required: false
+  model:
+    description: OpenAI-compatible model name, e.g. deepseek-chat
+    required: false
+  model-base-url:
+    description: OpenAI-compatible API base URL
+    required: false
+  api-key:
+    description: API key for the model. Pass it from a secret; it is never written to the report
+    required: false
+  report-dir:
+    description: Directory for report.html and result.json
+    required: false
+    default: contract-probe-report
+  fail-on:
+    description: "'defect' fails the job on a confirmed defect or an inconclusive result; 'never' only records them"
+    required: false
+    default: defect
+  upload-report:
+    description: Upload the HTML and JSON reports as an artifact
+    required: false
+    default: "true"
+
+outputs:
+  outcome:
+    description: passed, confirmed_api_defect, plan_failed_after_revision, plan_error, transport_error or inconclusive
+    value: ${{ steps.probe.outputs.outcome }}
+  exit-code:
+    description: The CLI exit code (0 passed, 1 defect, 2 inconclusive, 3 usage, 4 environment)
+    value: ${{ steps.probe.outputs.exit-code }}
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Node
+      uses: actions/setup-node@v5
+      with:
+        node-version: "22"
+
+    - name: Run ContractProbe
+      id: probe
+      shell: bash
+      # Inputs reach the shell through env, never through expression interpolation inside the script,
+      # so a goal or base URL containing quotes cannot break out into shell syntax.
+      env:
+        CP_SPEC: ${{ inputs.spec }}
+        CP_GOAL: ${{ inputs.goal }}
+        CP_BASE_URL: ${{ inputs.base-url }}
+        CP_PLAN: ${{ inputs.plan }}
+        CP_MODEL: ${{ inputs.model }}
+        CP_MODEL_BASE_URL: ${{ inputs.model-base-url }}
+        CP_API_KEY: ${{ inputs.api-key }}
+        CP_REPORT_DIR: ${{ inputs.report-dir }}
+        CP_FAIL_ON: ${{ inputs.fail-on }}
+      run: |
+        set -u
+        mkdir -p "$CP_REPORT_DIR"
+        args=(--spec "$CP_SPEC" --goal "$CP_GOAL"
+              --json "$CP_REPORT_DIR/result.json" --html "$CP_REPORT_DIR/report.html" --quiet)
+        if [ -n "${CP_BASE_URL:-}" ]; then args+=(--base-url "$CP_BASE_URL"); fi
+        if [ -n "${CP_PLAN:-}" ]; then args+=(--plan "$CP_PLAN"); fi
+        if [ -n "${CP_MODEL:-}" ]; then args+=(--model "$CP_MODEL"); fi
+        if [ -n "${CP_MODEL_BASE_URL:-}" ]; then args+=(--model-base-url "$CP_MODEL_BASE_URL"); fi
+        if [ -n "${CP_API_KEY:-}" ]; then args+=(--api-key "$CP_API_KEY"); fi
+
+        set +e
+        node "$GITHUB_ACTION_PATH/src/cli.ts" test "${args[@]}"
+        code=$?
+        set -e
+
+        outcome=$(node -e 'const r=require(process.argv[1]);console.log(r.outcome.kind)' "$CP_REPORT_DIR/result.json" 2>/dev/null || echo "unknown")
+        echo "exit-code=$code" >> "$GITHUB_OUTPUT"
+        echo "outcome=$outcome" >> "$GITHUB_OUTPUT"
+        echo "ContractProbe outcome: $outcome (exit $code)"
+
+        if [ "$code" -eq 3 ] || [ "$code" -eq 4 ]; then
+          echo "::error::ContractProbe could not run (exit $code); see the log above"
+          exit "$code"
+        fi
+        if [ "$CP_FAIL_ON" = "defect" ] && [ "$code" -ne 0 ]; then
+          echo "::error::ContractProbe reported $outcome"
+          exit "$code"
+        fi
+
+    - name: Upload report
+      if: always() && inputs.upload-report == 'true'
+      continue-on-error: true
+      uses: actions/upload-artifact@v4
+      with:
+        name: contract-probe-report
+        path: ${{ inputs.report-dir }}
+        if-no-files-found: warn

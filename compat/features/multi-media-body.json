@@ -1,0 +1,45 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "multi media body",
+    "version": "1.0.0",
+    "description": "同一请求体声明 JSON 与 multipart 两种媒体类型"
+  },
+  "x-contract-probe": { "parse": "accepted", "endpoints": 1, "skipped": {}, "plan": "all" },
+  "servers": [{ "url": "http://127.0.0.1:3000" }],
+  "paths": {
+    "/uploads": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["file"],
+                "properties": { "file": { "type": "string", "format": "binary" } }
+              }
+            },
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["name"],
+                "properties": { "name": { "type": "string" } }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "created",
+            "content": {
+              "application/json": {
+                "schema": { "type": "object", "properties": { "id": { "type": "string" } } }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

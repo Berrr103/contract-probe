@@ -6,7 +6,7 @@ import {
 	recordDiagnosis,
 	recordInspection,
 	recordRun,
-} from "../src/extension-state.ts";
+} from "../src/workflow-state.ts";
 import type { OpenApiSummary } from "../src/openapi-parser.ts";
 import { planFingerprint } from "../src/redaction.ts";
 import type { PlanRun, TestPlan } from "../src/types.ts";

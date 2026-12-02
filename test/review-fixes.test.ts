@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import test from "node:test";
 
-import type { SessionEntry } from "@earendil-works/pi-coding-agent";
+import type { SessionEntryLike } from "../src/session-entry.ts";
 
 import { executePlan } from "../src/executor.ts";
-import { API_FLOW_STATE_ENTRY, createApiFlowState, restoreApiFlowState } from "../src/extension-state.ts";
+import { API_FLOW_STATE_ENTRY, createApiFlowState, restoreApiFlowState } from "../src/workflow-state.ts";
 import type { TestPlan } from "../src/types.ts";
 import { VariableStore } from "../src/variable-store.ts";
 
@@ -75,7 +75,7 @@ test("保存变量失败时，plan_error 步骤仍保留已计算的断言结果
 	assert.equal(step?.assertions[0]?.passed, true);
 });
 
-function stateEntry(data: unknown, id: string): SessionEntry {
+function stateEntry(data: unknown, id: string): SessionEntryLike {
 	return {
 		type: "custom",
 		id,
@@ -83,5 +83,5 @@ function stateEntry(data: unknown, id: string): SessionEntry {
 		timestamp: "2026-12-01T00:00:00.000Z",
 		customType: API_FLOW_STATE_ENTRY,
 		data,
-	} as unknown as SessionEntry;
+	} as unknown as SessionEntryLike;
 }

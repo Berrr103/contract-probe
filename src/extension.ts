@@ -19,8 +19,8 @@ import {
 	recordRun,
 	restoreApiFlowState,
 	validateRevision,
-} from "./extension-state.ts";
-import type { ApiFlowReportData, ApiFlowState } from "./extension-state.ts";
+} from "./workflow-state.ts";
+import type { ApiFlowReportData, ApiFlowState } from "./workflow-state.ts";
 import { getSensitiveRequestNames, loadOpenApi } from "./openapi-parser.ts";
 import { parseTestPlan } from "./plan-loader.ts";
 import { validatePlanAgainstOpenApi } from "./plan-validator.ts";

@@ -1,0 +1,8 @@
+node_modules
+.git
+.github
+.idea
+test
+eval/results
+outputs
+*.html

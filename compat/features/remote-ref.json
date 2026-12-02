@@ -1,0 +1,29 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "remote ref",
+    "version": "1.0.0",
+    "description": "路径级 $ref 指向远程文档"
+  },
+  "x-contract-probe": { "parse": "accepted", "endpoints": 1, "skipped": { "remote_ref": 1 }, "plan": "all" },
+  "servers": [{ "url": "http://127.0.0.1:3000" }],
+  "paths": {
+    "/local": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": { "type": "object", "properties": { "ok": { "type": "boolean" } } }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/remote": {
+      "$ref": "https://example.com/spec.json#/paths/~1remote"
+    }
+  }
+}

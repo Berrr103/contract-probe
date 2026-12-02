@@ -15,26 +15,17 @@ jobs:
           node-version: "22"
           cache: npm
 
-      # The lockfile is authoritative: peer packages are installed below, not by resolution.
-      - run: npm ci --legacy-peer-deps --no-audit --no-fund
+      # Install the Pi host packages as dev dependencies as well as peer dependencies: this keeps
+      # plugin consumers' host contract explicit while making extension checks reproducible here.
+      - run: npm ci --no-audit --no-fund
 
-      # Type checking needs the pi host packages. They are not published alongside this project, so
-      # the step is best effort and the type check only runs when it worked. The tests and the
-      # benchmark below never depend on it.
-      - name: Install pi host packages
-        id: host
-        continue-on-error: true
-        run: >-
-          npm install --no-save --no-package-lock
-          @earendil-works/pi-coding-agent@1.6.0
-          @earendil-works/pi-tui@1.6.0
-          typebox@1.3.27
+      # Keep the host-independent core independently type-checkable.
+      - name: Type check the host-independent core
+        run: npm run check:core
 
-      - name: Type check
-        if: steps.host.outcome == 'success'
+      - name: Type check the Pi extension
         run: npm run check
 
-      # Host-integration tests skip themselves when the pi packages are absent.
       - name: Tests
         run: npm test
 
@@ -46,6 +37,51 @@ jobs:
       # Pipeline check for the model harness: hand-written plans instead of model calls, no API key.
       - name: Model harness pipeline check
         run: npm run eval:mock
+
+      # Parser and validator coverage over every spec in compat/specs, plus the feature fixtures,
+      # whose declared expectations fail the run when they stop holding.
+      - name: Compatibility profile
+        run: npm run compat
+
+      # The Pi extension is the product surface. The CLI is exercised here as an automation
+      # adapter over the same core: clean checkout, real demo service, documented exit codes.
+      - name: CLI end to end
+        run: |
+          set -euo pipefail
+          start_api() {
+            node src/demo-api-cli.ts "$@" > /tmp/api.log 2>&1 &
+            API_PID=$!
+            for _ in $(seq 1 50); do
+              if node -e "fetch('http://127.0.0.1:3000/').then(() => process.exit(0), () => process.exit(1))" 2>/dev/null; then
+                return 0
+              fi
+              sleep 0.2
+            done
+            echo "::error::demo API did not start"; cat /tmp/api.log; exit 1
+          }
+
+          start_api --defect allow-excessive-refund
+          api=$API_PID
+          set +e
+          node src/cli.ts run --spec demo/openapi.json --plan examples/excessive-refund.json \
+            --html /tmp/report-defect.html --json /tmp/report-defect.json --quiet
+          code=$?
+          set -e
+          kill "$api"; wait "$api" 2>/dev/null || true
+          test "$code" -eq 1 || { echo "::error::expected exit 1 for a known defect, got $code"; exit 1; }
+          test -s /tmp/report-defect.html
+          grep -q '"kind": "confirmed_api_defect"' /tmp/report-defect.json
+
+          sleep 0.5
+          start_api
+          api=$API_PID
+          set +e
+          node src/cli.ts run --spec demo/openapi.json --plan examples/excessive-refund.json \
+            --html /tmp/report-pass.html --quiet
+          code=$?
+          set -e
+          kill "$api"; wait "$api" 2>/dev/null || true
+          test "$code" -eq 0 || { echo "::error::expected exit 0 on the correct service, got $code"; exit 1; }
 
       # A run that silently rewrote its own report means the committed numbers are stale.
       - name: Fail when a checked-in report changed

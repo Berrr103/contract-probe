@@ -1,0 +1,68 @@
+# Pi 集成设计
+
+ContractProbe 的产品形态是 Pi Coding Agent 插件。`src/extension.ts` 不创建自己的 Agent，也不替代 Pi 的模型循环；它把测试能力接入宿主提供的 Extension API，让 Pi 继续负责上下文、模型响应、工具调用和下一轮推理。
+
+## 一次 `/api-test` 的生命周期
+
+```text
+用户输入 /api-test <目标>
+        ↓
+registerCommand → pi.sendUserMessage
+        ↓
+Pi Agent Loop
+        ├─ inspect_api_spec       读取并收窄 OpenAPI
+        ├─ execute_api_test       校验计划后发送 HTTP
+        └─ submit_api_diagnosis   校验结论并终止本轮
+        ↓
+appendEntry("api-flow-report") → TUI 自定义 renderer
+```
+
+## 使用到的 Pi 扩展能力
+
+| Pi 能力 | ContractProbe 用法 | 为什么这样设计 |
+|---|---|---|
+| `registerCommand` | 注册 `/api-test`，定位规范并启动当前会话流程 | 命令是用户明确开始一次测试的入口 |
+| `registerTool` | 注册 inspect、execute、diagnosis 三个阶段 | 把读取、真实副作用和终止边界分开，模型不能跳过校验直接发请求 |
+| Agent Loop | `sendUserMessage` 后由 Pi 驱动模型继续调用工具 | 插件不重复实现 Agent，也不绑定某一个模型供应商 |
+| `session_start` / `session_tree` | 从当前分支恢复工作流状态 | 重启和分支切换后测试状态仍与会话一致 |
+| `appendEntry` | 持久化状态和最终报告 | 不依赖插件进程内存，报告可以随 Session 保存 |
+| 自定义 entry renderer | 用 Pi TUI 展示最终诊断和步骤摘要 | 结果留在会话里，而不是只打印到终端 |
+
+## 为什么核心逻辑单独存在
+
+`src/workflow.ts`、解析器、校验器和执行器不导入 Pi 包。这不是把项目从 Pi 变成 CLI，而是把宿主适配层和业务内核分开：
+
+- Pi 扩展仍然是面向用户的主要产品入口；
+- 核心可以被 161 个测试、CLI 和 CI 重复验证；
+- Pi 的 Session、TUI 和 Agent Loop 仍由 `src/extension.ts` 负责接入；
+- CLI 只用于没有 Pi 的 CI、复现和回归测试。
+
+面试时可以这样概括：
+
+> 我做的是一个 Pi 原生插件。插件通过命令、工具、Session entry 和 TUI renderer 接入 Pi 的 Agent Loop；为了避免把宿主依赖带进测试内核，我把 OpenAPI 解析、计划校验、确定性执行和状态机抽成了可独立验证的核心层。
+
+## 关键安全边界
+
+`execute_api_test` 是唯一的真实 HTTP 副作用边界。计划必须先通过结构校验、OpenAPI 交叉校验和修订约束；失败断言不能在下一轮被模型删除或放宽。`submit_api_diagnosis` 只接受与最新运行一致的结论，并以 `terminate: true` 结束本轮 Agent 流程。
+
+## 本地加载
+
+前置条件：Node.js 22.19 或更新版本、已安装并配置好的 Pi Coding Agent，以及一个项目内的 OpenAPI 文件。
+
+在仓库根目录安装锁文件中固定的依赖并验证插件：
+
+```powershell
+npm ci
+npm run check
+npm test
+```
+
+`npm test` 应报告 161 项通过、没有跳过；其中 2 项覆盖 Pi 命令/工具接线和最终诊断后的副作用限制。`npm run check` 会连 Pi 扩展一起做 TypeScript 检查。
+
+然后从仓库根目录启动 Pi：
+
+```powershell
+pi -e ./src/extension.ts
+```
+
+项目会在当前工作目录依次查找 `openapi.json`、`swagger.json`、`docs/openapi.json` 和 `demo/openapi.json`。宿主包由 `npm ci` 按 lockfile 安装；如果它们缺失，完整检查和 Pi 接线测试会失败，而不是静默跳过。

@@ -31,6 +31,31 @@ submit_api_diagnosis
 Session 自定义状态 + TUI 报告
 ```
 
+## 两个前端，一个内核
+
+```text
+CLI（src/cli.ts）                        Pi 扩展（src/extension.ts）
+  run   手写/录好的计划                     /api-test <目标>
+  test  模型出计划，程序定结论               模型调三个工具
+        └──────────────┬──────────────┘
+                       ↓
+              src/workflow.ts
+        读规范 → 计划 → 校验 → 执行 → 修订一次
+                       ↓
+   openapi-parser / plan-validator / executor / workflow-state
+```
+
+`workflow.ts` 不导入任何宿主包，只用 Node 标准库。它有两个入口：
+
+- `executeSinglePlan`：一份计划、一次执行、没有修订预算。CLI 的 `run` 用它，把痛苦留给人写的那份计划。
+- `runWorkflow`：完整循环，复用 `workflow-state.ts` 的全部规则（最多两次执行、修订不得放宽断言、诊断必须与最新运行一致）。
+
+结论的产生方式是两个前端唯一的实质差异。扩展里由模型提交诊断、程序校验一致性；CLI 里由 `deriveDiagnosis` 从执行结果直接推导，模型只能影响计划。这是有意为之：把"计划是错的"和"接口是错的"分开需要判断，扩展允许模型做这个判断并用状态机兜底，CLI 选择不做这个判断并如实报告证据不足。
+
+`src/planner/` 是一个可替换的规划器：`chat.ts` 是零依赖的 OpenAI 兼容客户端，`prompt.ts` 是提示词和 JSON 提取。它只依赖 `fetch`，所以任何兼容端点都能用。
+
+`src/session-entry.ts` 定义了内核唯一需要的会话形状（`type` / `customType` / `data`）。在这之前，`workflow-state.ts` 直接导入 Pi 的 `SessionEntry` 类型，导致核心在没有宿主包时无法通过类型检查——也就是说，最核心的代码恰恰是无法验证的那部分。改成结构化类型后，`tsconfig.core.json` 可以无条件地在 CI 里跑。
+
 ## Pi 提供什么
 
 - `ExtensionAPI`：注册命令、工具、事件和自定义渲染器；
@@ -45,8 +70,15 @@ ContractProbe 不再创建 `new Agent()`，不再固定 DeepSeek，也不再实�
 
 | 模块 | 职责 |
 |---|---|
+| `src/workflow.ts` | 宿主无关的编排：单计划执行、完整循环、确定性诊断 |
+| `src/cli.ts` | `inspect` / `run` / `test` 三个子命令、退出码、报告写出 |
+| `src/cli/args.ts` | 参数解析，按子命令限定可用选项，纯函数 |
+| `src/planner/chat.ts` | 零依赖的 OpenAI 兼容客户端与 JSON 提取 |
+| `src/planner/prompt.ts` | 规划提示词，把上一次的真实结果喂回下一轮 |
+| `src/report-html.ts` | 自包含 HTML 报告，所有外部内容转义 |
+| `src/report-text.ts` | 终端报告，无颜色转义 |
 | `src/extension.ts` | 注册 `/api-test`、三个工具、Session 生命周期和报告渲染 |
-| `src/extension-state.ts` | 工作流状态机、两次执行上限、诊断一致性和分支恢复 |
+| `src/workflow-state.ts` | 工作流状态机、两次执行上限、诊断一致性和分支恢复 |
 | `src/extension-schemas.ts` | 模型工具参数的 TypeBox Schema |
 | `src/openapi-parser.ts` | 把不可信 OpenAPI JSON 收窄为接口事实：解本地 `$ref`、按接口容错、记录跳过清单与请求体编码 |
 | `src/plan-loader.ts` | 校验模型提交的 `TestPlan` |

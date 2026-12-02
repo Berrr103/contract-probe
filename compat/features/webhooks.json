@@ -1,0 +1,40 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "webhooks",
+    "version": "1.0.0",
+    "description": "3.1 顶层 webhooks（当前不执行，也不报错）"
+  },
+  "x-contract-probe": { "parse": "accepted", "endpoints": 1, "skipped": {}, "plan": "all" },
+  "servers": [{ "url": "http://127.0.0.1:3000" }],
+  "webhooks": {
+    "newPet": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": { "type": "object", "properties": { "id": { "type": "string" } } }
+            }
+          }
+        },
+        "responses": { "200": { "description": "ok" } }
+      }
+    }
+  },
+  "paths": {
+    "/pets": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": { "type": "array", "items": { "type": "object" } }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

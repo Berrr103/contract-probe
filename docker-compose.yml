@@ -1,0 +1,48 @@
+# End-to-end demo without installing anything but Docker.
+#
+#   docker compose up --build
+#   docker compose cp probe:/reports/report.html ./report.html
+#
+# The API service starts the demo shop with one deliberately broken rule: refunds larger than the
+# order amount are accepted. The probe service runs the recorded plan against it and must exit 1.
+services:
+  api:
+    build: .
+    entrypoint: ["node", "/app/src/demo-api-cli.ts"]
+    command: ["--defect", "allow-excessive-refund"]
+    ports:
+      - "3000:3000"
+    healthcheck:
+      # The demo API answers 404 on unknown paths, which is still proof that it is listening.
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/').then(() => process.exit(0), () => process.exit(1))"
+      interval: 2s
+      timeout: 2s
+      retries: 15
+
+  probe:
+    build: .
+    entrypoint: ["node", "/app/src/cli.ts"]
+    command:
+      - run
+      - --spec
+      - /app/demo/openapi.json
+      - --plan
+      - /app/examples/excessive-refund.json
+      # Inside the compose network the service is reachable by name, not at 127.0.0.1.
+      - --base-url
+      - http://api:3000
+      - --html
+      - /reports/report.html
+    depends_on:
+      api:
+        condition: service_healthy
+    volumes:
+      - reports:/reports
+    restart: "no"
+
+volumes:
+  reports:
