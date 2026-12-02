@@ -1,0 +1,18 @@
+{
+  "name": "检测非法邮箱注册缺陷",
+  "steps": [
+    {
+      "id": "reject-invalid-email",
+      "method": "POST",
+      "path": "/users",
+      "body": {
+        "email": "not-an-email",
+        "password": "test-password"
+      },
+      "assertions": [
+        { "kind": "status", "expected": 400 },
+        { "kind": "field_equals", "path": "$.error", "expected": "invalid email" }
+      ]
+    }
+  ]
+}

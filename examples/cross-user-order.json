@@ -1,0 +1,33 @@
+{
+  "name": "检测越权读取订单缺陷",
+  "steps": [
+    {
+      "id": "login-as-bob",
+      "method": "POST",
+      "path": "/login",
+      "body": {
+        "email": "bob@example.com",
+        "password": "bob-password"
+      },
+      "save": {
+        "bobToken": "$.token"
+      },
+      "assertions": [
+        { "kind": "status", "expected": 200 },
+        { "kind": "field_exists", "path": "$.token" }
+      ]
+    },
+    {
+      "id": "reject-reading-alice-order",
+      "method": "GET",
+      "path": "/orders/order-1",
+      "headers": {
+        "authorization": "Bearer {{bobToken}}"
+      },
+      "assertions": [
+        { "kind": "status", "expected": 403 },
+        { "kind": "field_equals", "path": "$.error", "expected": "forbidden" }
+      ]
+    }
+  ]
+}

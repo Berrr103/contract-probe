@@ -1,0 +1,35 @@
+{
+  "name": "检测库存超卖缺陷",
+  "steps": [
+    {
+      "id": "login",
+      "method": "POST",
+      "path": "/login",
+      "body": { "email": "alice@example.com", "password": "correct-password" },
+      "save": { "token": "$.token" },
+      "assertions": [
+        { "kind": "status", "expected": 200 },
+        { "kind": "field_exists", "path": "$.token" }
+      ]
+    },
+    {
+      "id": "buy-last-unit",
+      "method": "POST",
+      "path": "/orders",
+      "headers": { "authorization": "Bearer {{token}}" },
+      "body": { "amount": 10, "sku": "limited" },
+      "assertions": [{ "kind": "status", "expected": 201 }]
+    },
+    {
+      "id": "reject-sold-out-unit",
+      "method": "POST",
+      "path": "/orders",
+      "headers": { "authorization": "Bearer {{token}}" },
+      "body": { "amount": 10, "sku": "limited" },
+      "assertions": [
+        { "kind": "status", "expected": 409 },
+        { "kind": "field_equals", "path": "$.error", "expected": "out of stock" }
+      ]
+    }
+  ]
+}

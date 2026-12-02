@@ -1,0 +1,26 @@
+{
+  "name": "检测分页越界泄露他人订单缺陷",
+  "steps": [
+    {
+      "id": "login-as-bob",
+      "method": "POST",
+      "path": "/login",
+      "body": { "email": "bob@example.com", "password": "bob-password" },
+      "save": { "bobToken": "$.token" },
+      "assertions": [
+        { "kind": "status", "expected": 200 },
+        { "kind": "field_exists", "path": "$.token" }
+      ]
+    },
+    {
+      "id": "list-out-of-range-page",
+      "method": "GET",
+      "path": "/orders?page=99&size=10",
+      "headers": { "authorization": "Bearer {{bobToken}}" },
+      "assertions": [
+        { "kind": "status", "expected": 200 },
+        { "kind": "field_equals", "path": "$.items", "expected": [] }
+      ]
+    }
+  ]
+}

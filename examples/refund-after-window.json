@@ -1,0 +1,27 @@
+{
+  "name": "检测超过退款时间窗口仍允许退款缺陷",
+  "steps": [
+    {
+      "id": "login",
+      "method": "POST",
+      "path": "/login",
+      "body": { "email": "alice@example.com", "password": "correct-password" },
+      "save": { "token": "$.token" },
+      "assertions": [
+        { "kind": "status", "expected": 200 },
+        { "kind": "field_exists", "path": "$.token" }
+      ]
+    },
+    {
+      "id": "reject-refund-of-old-order",
+      "method": "POST",
+      "path": "/orders/order-old/refund",
+      "headers": { "authorization": "Bearer {{token}}" },
+      "body": { "amount": 10 },
+      "assertions": [
+        { "kind": "status", "expected": 400 },
+        { "kind": "field_equals", "path": "$.error", "expected": "refund window closed" }
+      ]
+    }
+  ]
+}

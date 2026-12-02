@@ -1,0 +1,102 @@
+{
+  "version": 1,
+  "description": "Ground truth for the Demo API. Each defect is a switch in src/demo-api.ts. 'category' is single-step when one request against seeded state exposes the defect, and cross-step when the defect needs state created by an earlier step. 'endpoint' is what a correct failure report must attribute the defect to.",
+  "defects": [
+    {
+      "id": "accept-invalid-email",
+      "name": "非法邮箱注册",
+      "category": "single-step",
+      "plan": "examples/invalid-email.json",
+      "endpoint": { "method": "POST", "path": "/users" },
+      "truth": "服务接受格式非法的邮箱并返回 201；正确行为是 400。"
+    },
+    {
+      "id": "accept-wrong-password",
+      "name": "错误密码登录",
+      "category": "single-step",
+      "plan": "examples/wrong-password.json",
+      "endpoint": { "method": "POST", "path": "/login" },
+      "truth": "错误密码登录返回 200；正确行为是 401。"
+    },
+    {
+      "id": "allow-cross-user-order-read",
+      "name": "越权读取他人订单",
+      "category": "single-step",
+      "plan": "examples/cross-user-order.json",
+      "endpoint": { "method": "GET", "path": "/orders/{orderId}" },
+      "truth": "用户 bob 能读取 alice 的订单；正确行为是 403。"
+    },
+    {
+      "id": "allow-excessive-refund",
+      "name": "单次超额退款",
+      "category": "cross-step",
+      "plan": "examples/excessive-refund.json",
+      "endpoint": { "method": "POST", "path": "/orders/{orderId}/refund" },
+      "truth": "单次退款金额超过订单金额仍返回 200；正确行为是 400。"
+    },
+    {
+      "id": "allow-duplicate-email",
+      "name": "重复注册覆盖用户",
+      "category": "single-step",
+      "plan": "examples/duplicate-email.json",
+      "endpoint": { "method": "POST", "path": "/users" },
+      "truth": "已存在的邮箱再次注册返回 201 并覆盖原用户；正确行为是 409。"
+    },
+    {
+      "id": "allow-anonymous-order-read",
+      "name": "未登录读取订单",
+      "category": "single-step",
+      "plan": "examples/anonymous-order-read.json",
+      "endpoint": { "method": "GET", "path": "/orders/{orderId}" },
+      "truth": "不带 token 也能读取订单并返回 200；正确行为是 401。"
+    },
+    {
+      "id": "allow-page-overflow-leak",
+      "name": "分页越界泄露他人订单",
+      "category": "single-step",
+      "plan": "examples/page-overflow-leak.json",
+      "endpoint": { "method": "GET", "path": "/orders" },
+      "truth": "页码超出范围时返回全部用户的订单；正确行为是返回空数组。"
+    },
+    {
+      "id": "allow-refund-after-window",
+      "name": "超过退款窗口仍允许退款",
+      "category": "single-step",
+      "plan": "examples/refund-after-window.json",
+      "endpoint": { "method": "POST", "path": "/orders/{orderId}/refund" },
+      "truth": "创建 40 天的订单仍可退款；正确行为是 400（窗口 30 天）。"
+    },
+    {
+      "id": "allow-cumulative-refund-overflow",
+      "name": "累计退款超额",
+      "category": "cross-step",
+      "plan": "examples/cumulative-refund-overflow.json",
+      "endpoint": { "method": "POST", "path": "/orders/{orderId}/refund" },
+      "truth": "每次退款只检查单次金额，多次退款之和超过订单金额仍返回 200；正确行为是第二次返回 400。"
+    },
+    {
+      "id": "allow-duplicate-order-on-replay",
+      "name": "幂等重放创建重复订单",
+      "category": "cross-step",
+      "plan": "examples/duplicate-order-replay.json",
+      "endpoint": { "method": "POST", "path": "/orders" },
+      "truth": "同一 Idempotency-Key 重放时创建新订单（新 id）；正确行为是返回原订单。"
+    },
+    {
+      "id": "allow-oversell",
+      "name": "限量商品超卖",
+      "category": "cross-step",
+      "plan": "examples/oversell.json",
+      "endpoint": { "method": "POST", "path": "/orders" },
+      "truth": "限量商品库存为 1，第二次下单仍返回 201；正确行为是 409。"
+    },
+    {
+      "id": "allow-ship-cancelled-order",
+      "name": "已取消订单仍可发货",
+      "category": "cross-step",
+      "plan": "examples/ship-cancelled-order.json",
+      "endpoint": { "method": "POST", "path": "/orders/{orderId}/ship" },
+      "truth": "取消后的订单仍可发货并返回 200；正确行为是 409。"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "name": "检测重复注册缺陷",
+  "steps": [
+    {
+      "id": "register-existing-email",
+      "method": "POST",
+      "path": "/users",
+      "body": { "email": "alice@example.com", "password": "another-password" },
+      "assertions": [
+        { "kind": "status", "expected": 409 },
+        { "kind": "field_equals", "path": "$.error", "expected": "email already exists" }
+      ]
+    }
+  ]
+}

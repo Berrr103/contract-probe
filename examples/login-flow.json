@@ -1,0 +1,34 @@
+{
+  "name": "登录后读取自己的订单",
+  "steps": [
+    {
+      "id": "login",
+      "method": "POST",
+      "path": "/login",
+      "body": {
+        "email": "alice@example.com",
+        "password": "correct-password"
+      },
+      "save": {
+        "token": "$.token"
+      },
+      "assertions": [
+        { "kind": "status", "expected": 200 },
+        { "kind": "field_exists", "path": "$.token" }
+      ]
+    },
+    {
+      "id": "read-order",
+      "method": "GET",
+      "path": "/orders/order-1",
+      "headers": {
+        "authorization": "Bearer {{token}}"
+      },
+      "assertions": [
+        { "kind": "status", "expected": 200 },
+        { "kind": "field_equals", "path": "$.ownerId", "expected": "alice" },
+        { "kind": "number_lte", "path": "$.refundAmount", "expected": 100 }
+      ]
+    }
+  ]
+}

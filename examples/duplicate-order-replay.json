@@ -1,0 +1,39 @@
+{
+  "name": "检测幂等重放重复创建订单缺陷",
+  "steps": [
+    {
+      "id": "login",
+      "method": "POST",
+      "path": "/login",
+      "body": { "email": "alice@example.com", "password": "correct-password" },
+      "save": { "token": "$.token" },
+      "assertions": [
+        { "kind": "status", "expected": 200 },
+        { "kind": "field_exists", "path": "$.token" }
+      ]
+    },
+    {
+      "id": "create-order-with-key",
+      "method": "POST",
+      "path": "/orders",
+      "headers": { "authorization": "Bearer {{token}}", "idempotency-key": "key-replay-1" },
+      "body": { "amount": 30 },
+      "save": { "orderId": "$.id" },
+      "assertions": [
+        { "kind": "status", "expected": 201 },
+        { "kind": "field_exists", "path": "$.id" }
+      ]
+    },
+    {
+      "id": "replay-same-key",
+      "method": "POST",
+      "path": "/orders",
+      "headers": { "authorization": "Bearer {{token}}", "idempotency-key": "key-replay-1" },
+      "body": { "amount": 30 },
+      "assertions": [
+        { "kind": "status", "expected": 201 },
+        { "kind": "field_equals", "path": "$.id", "expected": "{{orderId}}" }
+      ]
+    }
+  ]
+}

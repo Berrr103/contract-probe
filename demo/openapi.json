@@ -1,0 +1,389 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "APIFlow Demo Shop",
+    "version": "1.0.0",
+    "description": "演示数据：用户 alice@example.com / correct-password 拥有订单 order-1（金额 100，已退款 80）和 order-old（金额 50，创建于 40 天前）；用户 bob@example.com / bob-password 没有订单。"
+  },
+  "servers": [{ "url": "http://127.0.0.1:3000" }],
+  "paths": {
+    "/users": {
+      "post": {
+        "summary": "注册用户",
+        "description": "邮箱必须是合法格式，且不能与已有用户重复。邮箱已存在时必须返回 409，不得覆盖原用户。",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["email", "password"],
+                "properties": {
+                  "email": { "type": "string", "format": "email" },
+                  "password": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "用户已创建",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["id", "email"],
+                  "properties": {
+                    "id": { "type": "string" },
+                    "email": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "description": "邮箱格式无效" },
+          "409": { "description": "邮箱已存在" }
+        }
+      }
+    },
+    "/login": {
+      "post": {
+        "summary": "登录并获得 Bearer token",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["email", "password"],
+                "properties": {
+                  "email": { "type": "string", "example": "alice@example.com" },
+                  "password": { "type": "string", "example": "correct-password" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "登录成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["token", "userId"],
+                  "properties": {
+                    "token": { "type": "string" },
+                    "userId": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "description": "凭据无效" }
+        }
+      }
+    },
+    "/orders": {
+      "get": {
+        "summary": "列出当前用户的订单（分页）",
+        "description": "只返回当前登录用户自己的订单。page 从 1 开始，size 默认 10。页码超出范围时必须返回空数组 items。",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "page", "in": "query", "required": false, "schema": { "type": "integer", "minimum": 1, "default": 1 } },
+          { "name": "size", "in": "query", "required": false, "schema": { "type": "integer", "minimum": 1, "default": 10 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "订单列表",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["items"],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": ["id", "ownerId", "amount", "refundAmount", "status"],
+                        "properties": {
+                          "id": { "type": "string" },
+                          "ownerId": { "type": "string" },
+                          "amount": { "type": "number" },
+                          "refundAmount": { "type": "number" },
+                          "status": { "type": "string", "enum": ["active", "cancelled", "shipped"] },
+                          "sku": { "type": "string", "nullable": true },
+                          "createdAt": { "type": "string", "format": "date-time" }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "description": "page 或 size 不是正整数" },
+          "401": { "description": "未登录" }
+        }
+      },
+      "post": {
+        "summary": "创建订单",
+        "description": "可选 sku：库存有限的商品（sku 为 limited 时仅有 1 件）售罄后必须返回 409。可选请求头 Idempotency-Key：同一用户用同一个 key 重复提交时，必须返回第一次创建的同一个订单（相同 id），不得重复创建。",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "Idempotency-Key", "in": "header", "required": false, "schema": { "type": "string" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["amount"],
+                "properties": {
+                  "amount": { "type": "number", "exclusiveMinimum": 0 },
+                  "sku": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "订单已创建（或幂等重放时返回已有订单）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["id", "ownerId", "amount", "refundAmount", "status"],
+                  "properties": {
+                    "id": { "type": "string" },
+                    "ownerId": { "type": "string" },
+                    "amount": { "type": "number" },
+                    "refundAmount": { "type": "number" },
+                    "status": { "type": "string", "enum": ["active", "cancelled", "shipped"] },
+                    "sku": { "type": "string", "nullable": true },
+                    "createdAt": { "type": "string", "format": "date-time" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "description": "未登录" },
+          "409": { "description": "限量商品库存不足" }
+        }
+      }
+    },
+    "/orders/{orderId}": {
+      "delete": {
+        "summary": "删除自己的订单",
+        "description": "只能删除当前用户自己的订单。删除后再读取或退款该订单必须返回 404。",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "orderId", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "订单已删除",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["id", "deleted"],
+                  "properties": {
+                    "id": { "type": "string" },
+                    "deleted": { "type": "boolean" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "description": "未登录" },
+          "403": { "description": "不能删除他人订单" },
+          "404": { "description": "订单不存在" }
+        }
+      },
+      "get": {
+        "summary": "读取订单",
+        "description": "只能读取自己的订单；读取他人订单必须返回 403。未登录必须返回 401。",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "orderId", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "订单详情",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["id", "ownerId", "amount", "refundAmount", "status"],
+                  "properties": {
+                    "id": { "type": "string" },
+                    "ownerId": { "type": "string" },
+                    "amount": { "type": "number" },
+                    "refundAmount": { "type": "number" },
+                    "status": { "type": "string", "enum": ["active", "cancelled", "shipped"] },
+                    "sku": { "type": "string", "nullable": true },
+                    "createdAt": { "type": "string", "format": "date-time" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "description": "未登录" },
+          "403": { "description": "不能读取他人订单" },
+          "404": { "description": "订单不存在" }
+        }
+      }
+    },
+    "/orders/{orderId}/cancel": {
+      "post": {
+        "summary": "取消自己的订单",
+        "description": "已发货的订单不能取消，必须返回 409。取消后订单状态为 cancelled。",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "orderId", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "订单已取消" },
+          "401": { "description": "未登录" },
+          "403": { "description": "不能取消他人订单" },
+          "404": { "description": "订单不存在" },
+          "409": { "description": "订单已发货，不能取消" }
+        }
+      }
+    },
+    "/orders/{orderId}/ship": {
+      "post": {
+        "summary": "发货",
+        "description": "已取消的订单不能发货，必须返回 409；已发货的订单不能重复发货，必须返回 409。发货后订单状态为 shipped。",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "orderId", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "订单已发货" },
+          "401": { "description": "未登录" },
+          "403": { "description": "不能发货他人订单" },
+          "404": { "description": "订单不存在" },
+          "409": { "description": "订单已取消或已发货，状态不允许发货" }
+        }
+      }
+    },
+    "/orders/{orderId}/refund": {
+      "post": {
+        "summary": "申请退款",
+        "description": "订单创建超过 30 天后不能退款，必须返回 400。每次退款请求的金额会累计到订单的 refundAmount 中；累计退款总额超过订单原始 amount 时必须返回 400，多次小额退款之和同样受此限制。响应中的 refundAmount 为累计退款总额。",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "orderId", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["amount"],
+                "properties": { "amount": { "type": "number", "exclusiveMinimum": 0 } }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "退款成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["orderId", "refundAmount"],
+                  "properties": {
+                    "orderId": { "type": "string" },
+                    "refundAmount": { "type": "number" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "description": "退款超过订单金额（含累计），或超过退款时间窗口" },
+          "403": { "description": "不能退款他人订单" },
+          "404": { "description": "订单不存在" }
+        }
+      }
+    },
+    "/me": {
+      "get": {
+        "summary": "读取当前用户资料",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "当前用户",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["id", "email"],
+                  "properties": {
+                    "id": { "type": "string" },
+                    "email": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "description": "未登录" }
+        }
+      }
+    },
+    "/me/password": {
+      "put": {
+        "summary": "修改密码",
+        "description": "必须提供正确的旧密码；旧密码错误时返回 400，且密码不变。修改成功后，用新密码登录应返回 200。",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["oldPassword", "newPassword"],
+                "properties": {
+                  "oldPassword": { "type": "string" },
+                  "newPassword": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "密码已修改",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["id", "passwordChanged"],
+                  "properties": {
+                    "id": { "type": "string" },
+                    "passwordChanged": { "type": "boolean" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "description": "旧密码不正确" },
+          "401": { "description": "未登录" }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": { "type": "http", "scheme": "bearer" }
+    }
+  }
+}

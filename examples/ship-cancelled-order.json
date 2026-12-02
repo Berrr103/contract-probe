@@ -1,0 +1,45 @@
+{
+  "name": "检测已取消订单仍可发货缺陷",
+  "steps": [
+    {
+      "id": "login",
+      "method": "POST",
+      "path": "/login",
+      "body": { "email": "alice@example.com", "password": "correct-password" },
+      "save": { "token": "$.token" },
+      "assertions": [
+        { "kind": "status", "expected": 200 },
+        { "kind": "field_exists", "path": "$.token" }
+      ]
+    },
+    {
+      "id": "create-order",
+      "method": "POST",
+      "path": "/orders",
+      "headers": { "authorization": "Bearer {{token}}" },
+      "body": { "amount": 20 },
+      "save": { "orderId": "$.id" },
+      "assertions": [{ "kind": "status", "expected": 201 }]
+    },
+    {
+      "id": "cancel-order",
+      "method": "POST",
+      "path": "/orders/{{orderId}}/cancel",
+      "headers": { "authorization": "Bearer {{token}}" },
+      "assertions": [
+        { "kind": "status", "expected": 200 },
+        { "kind": "field_equals", "path": "$.status", "expected": "cancelled" }
+      ]
+    },
+    {
+      "id": "reject-ship-cancelled",
+      "method": "POST",
+      "path": "/orders/{{orderId}}/ship",
+      "headers": { "authorization": "Bearer {{token}}" },
+      "assertions": [
+        { "kind": "status", "expected": 409 },
+        { "kind": "field_equals", "path": "$.error", "expected": "order is cancelled" }
+      ]
+    }
+  ]
+}

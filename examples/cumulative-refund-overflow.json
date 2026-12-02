@@ -1,0 +1,47 @@
+{
+  "name": "检测累计退款超额缺陷",
+  "steps": [
+    {
+      "id": "login",
+      "method": "POST",
+      "path": "/login",
+      "body": { "email": "alice@example.com", "password": "correct-password" },
+      "save": { "token": "$.token" },
+      "assertions": [
+        { "kind": "status", "expected": 200 },
+        { "kind": "field_exists", "path": "$.token" }
+      ]
+    },
+    {
+      "id": "create-order",
+      "method": "POST",
+      "path": "/orders",
+      "headers": { "authorization": "Bearer {{token}}" },
+      "body": { "amount": 100 },
+      "save": { "orderId": "$.id" },
+      "assertions": [
+        { "kind": "status", "expected": 201 },
+        { "kind": "field_exists", "path": "$.id" }
+      ]
+    },
+    {
+      "id": "first-refund",
+      "method": "POST",
+      "path": "/orders/{{orderId}}/refund",
+      "headers": { "authorization": "Bearer {{token}}" },
+      "body": { "amount": 60 },
+      "assertions": [{ "kind": "status", "expected": 200 }]
+    },
+    {
+      "id": "reject-cumulative-overflow",
+      "method": "POST",
+      "path": "/orders/{{orderId}}/refund",
+      "headers": { "authorization": "Bearer {{token}}" },
+      "body": { "amount": 60 },
+      "assertions": [
+        { "kind": "status", "expected": 400 },
+        { "kind": "field_equals", "path": "$.error", "expected": "refund exceeds order amount" }
+      ]
+    }
+  ]
+}
