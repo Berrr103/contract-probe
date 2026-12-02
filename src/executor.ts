@@ -47,10 +47,11 @@ export async function executePlan(plan: TestPlan, options: ExecutePlanOptions): 
 	const startedAt = new Date().toISOString();
 	const fingerprint = planFingerprint(plan);
 	const variables = new VariableStore({ $timestamp: `${Date.now()}-${randomUUID()}` });
+	const cookies = new CookieJar();
 	const steps: StepResult[] = [];
 
 	for (const step of plan.steps) {
-		const result = await executeStep(step, options, variables);
+		const result = await executeStep(step, options, variables, cookies);
 		steps.push(result);
 		if (!result.passed) break;
 	}
@@ -73,6 +74,7 @@ async function executeStep(
 	step: TestStep,
 	options: ExecutePlanOptions,
 	variables: VariableStore,
+	cookies: CookieJar,
 ): Promise<StepResult> {
 	let request: StepResult["request"] = {
 		method: step.method,
@@ -92,6 +94,7 @@ async function executeStep(
 				requireString(variables.resolve(value), `${step.id}.headers.${name}`),
 			]),
 		);
+		cookies.apply(url, headers);
 		const body = step.body === undefined ? undefined : variables.resolve(step.body);
 		const format = options.bodies?.[step.id] ?? DEFAULT_BODY_FORMAT;
 		if (body !== undefined) {
@@ -143,6 +146,7 @@ async function executeStep(
 			);
 		}
 		const responseBody = read.body;
+		cookies.store(url, response.headers);
 		capturedResponse = { status: response.status, body: redactUnknownJson(responseBody) };
 		if (read.kind === "binary") {
 			if (step.assertions.some((assertion) => assertion.kind !== "status")) {
@@ -349,4 +353,115 @@ function toJsonValue(value: unknown, label: string): JsonValue {
 		);
 	}
 	throw new Error(`${label} 不是可保存的 JSON 值`);
+}
+
+type StoredCookie = {
+	name: string;
+	value: string;
+	domain: string;
+	path: string;
+	hostOnly: boolean;
+	secure: boolean;
+	expiresAt?: number;
+};
+
+/** Minimal RFC6265 cookie jar for one execution. It intentionally never persists across runs. */
+class CookieJar {
+	private readonly cookies = new Map<string, StoredCookie>();
+
+	apply(rawUrl: string, headers: Record<string, string>): void {
+		if (hasHeader(headers, "cookie")) {
+			const explicit = Object.keys(headers).find((name) => name.toLowerCase() === "cookie");
+			if (explicit !== undefined) {
+				headers[explicit] = mergeCookies(headers[explicit] ?? "", this.cookiesFor(rawUrl));
+			}
+			return;
+		}
+		const value = this.cookiesFor(rawUrl);
+		if (value !== "") headers.cookie = value;
+	}
+
+	store(rawUrl: string, headers: Headers): void {
+		const getSetCookie = (headers as Headers & { getSetCookie?: () => string[] }).getSetCookie;
+		const values = typeof getSetCookie === "function"
+			? getSetCookie.call(headers)
+			: splitSetCookie(headers.get("set-cookie") ?? "");
+		for (const value of values) this.storeOne(rawUrl, value);
+	}
+
+	private storeOne(rawUrl: string, header: string): void {
+		const url = new URL(rawUrl);
+		const parts = header.split(";").map((part) => part.trim());
+		const pair = parts.shift() ?? "";
+		const separator = pair.indexOf("=");
+		if (separator <= 0) return;
+		const name = pair.slice(0, separator).trim();
+		const value = pair.slice(separator + 1).trim();
+		let domain = url.hostname.toLowerCase();
+		let hostOnly = true;
+		let cookiePath = defaultCookiePath(url.pathname);
+		let secure = false;
+		let expiresAt: number | undefined;
+		for (const attribute of parts) {
+			const [rawName, ...rawValue] = attribute.split("=");
+			const attr = rawName?.toLowerCase();
+			const attrValue = rawValue.join("=").trim();
+			if (attr === "domain" && attrValue !== "") {
+				domain = attrValue.replace(/^\\./, "").toLowerCase();
+				hostOnly = false;
+			} else if (attr === "path" && attrValue.startsWith("/")) cookiePath = attrValue;
+			else if (attr === "secure") secure = true;
+			else if (attr === "max-age") {
+				const seconds = Number(attrValue);
+				if (Number.isFinite(seconds)) expiresAt = Date.now() + seconds * 1000;
+			} else if (attr === "expires") {
+				const timestamp = Date.parse(attrValue);
+				if (Number.isFinite(timestamp)) expiresAt = timestamp;
+			}
+		}
+		const key = `${name};${domain};${cookiePath}`;
+		if (expiresAt !== undefined && expiresAt <= Date.now()) this.cookies.delete(key);
+		else this.cookies.set(key, { name, value, domain, path: cookiePath, hostOnly, secure, ...(expiresAt === undefined ? {} : { expiresAt }) });
+	}
+
+	private cookiesFor(rawUrl: string): string {
+		const url = new URL(rawUrl);
+		const now = Date.now();
+		const eligible = [...this.cookies.values()].filter((cookie) => {
+			if (cookie.expiresAt !== undefined && cookie.expiresAt <= now) return false;
+			if (cookie.secure && url.protocol !== "https:") return false;
+			if (cookie.hostOnly ? cookie.domain !== url.hostname.toLowerCase() : !domainMatches(url.hostname, cookie.domain)) return false;
+			return pathMatches(url.pathname, cookie.path);
+		});
+		eligible.sort((left, right) => right.path.length - left.path.length);
+		return eligible.map((cookie) => `${cookie.name}=${cookie.value}`).join("; ");
+	}
+}
+
+function mergeCookies(explicit: string, stored: string): string {
+	const values = new Map<string, string>();
+	for (const part of `${stored};${explicit}`.split(";")) {
+		const separator = part.indexOf("=");
+		if (separator > 0) values.set(part.slice(0, separator).trim(), part.slice(separator + 1).trim());
+	}
+	return [...values].map(([name, value]) => `${name}=${value}`).join("; ");
+}
+
+function domainMatches(hostname: string, domain: string): boolean {
+	const host = hostname.toLowerCase();
+	return host === domain || host.endsWith(`.${domain}`);
+}
+
+function pathMatches(pathname: string, cookiePath: string): boolean {
+	return pathname === cookiePath || pathname.startsWith(cookiePath.endsWith("/") ? cookiePath : `${cookiePath}/`);
+}
+
+function defaultCookiePath(pathname: string): string {
+	if (!pathname.startsWith("/") || pathname === "/") return "/";
+	const slash = pathname.lastIndexOf("/");
+	return slash <= 0 ? "/" : pathname.slice(0, slash);
+}
+
+function splitSetCookie(value: string): string[] {
+	return value.split(/,(?=\\s*[^;,=]+\\s*=)/);
 }

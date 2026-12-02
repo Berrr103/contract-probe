@@ -33,7 +33,7 @@ appendEntry("api-flow-report") → TUI 自定义 renderer
 `src/workflow.ts`、解析器、校验器和执行器不导入 Pi 包。这不是把项目从 Pi 变成 CLI，而是把宿主适配层和业务内核分开：
 
 - Pi 扩展仍然是面向用户的主要产品入口；
-- 核心可以被 161 个测试、CLI 和 CI 重复验证；
+- 核心可以被完整测试套件、CLI 和 CI 重复验证；
 - Pi 的 Session、TUI 和 Agent Loop 仍由 `src/extension.ts` 负责接入；
 - CLI 只用于没有 Pi 的 CI、复现和回归测试。
 
@@ -44,6 +44,8 @@ appendEntry("api-flow-report") → TUI 自定义 renderer
 ## 关键安全边界
 
 `execute_api_test` 是唯一的真实 HTTP 副作用边界。计划必须先通过结构校验、OpenAPI 交叉校验和修订约束；失败断言不能在下一轮被模型删除或放宽。`submit_api_diagnosis` 只接受与最新运行一致的结论，并以 `terminate: true` 结束本轮 Agent 流程。
+
+每次 `execute_api_test` 都创建隔离的 Cookie jar：响应的 `Set-Cookie` 会按 Domain、Path、Secure 和过期时间规则应用到后续步骤，但不会跨测试轮次保存。报告中的 Cookie header 会脱敏；显式计划 Cookie 中同名键优先于 jar 值。
 
 ## 安装方式
 
@@ -81,7 +83,7 @@ npm run check
 npm test
 ```
 
-`npm test` 应报告 161 项通过、没有跳过；其中 2 项覆盖 Pi 命令/工具接线和最终诊断后的副作用限制。`npm run check` 会连 Pi 扩展一起做 TypeScript 检查。
+`npm test` 应报告当前全部测试通过、没有跳过；其中 2 项覆盖 Pi 命令/工具接线和最终诊断后的副作用限制。`npm run check` 会连 Pi 扩展一起做 TypeScript 检查。
 
 需要单次启动时，从仓库根目录执行：
 

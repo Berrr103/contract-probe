@@ -137,6 +137,7 @@ CLI 把这三步压成一个进程内的循环：读规范 → 让 planner 出�
 - JSON 与二进制响应（二进制只记录字节数和类型，只能断言状态码）；
 - GET、POST、PUT、PATCH、DELETE；
 - `{{token}}`、`{{orderId}}` 等跨步骤变量，必须由前序步骤的 `save` 定义；`{{$timestamp}}` 为运行时唯一值；
+- 同一次执行内自动接收并回传 `Set-Cookie`，按 Domain、Path、Secure 和过期时间匹配；显式 Cookie 可覆盖同名值，Cookie 不跨测试轮次持久化；
 - 状态码、字段存在、字段相等、数字上限四种断言，字段断言会对照 response schema 的路径和类型；
 - 最多一次计划修订，且不得丢弃或放宽已失败的断言，第二次计划必须与第一次不同；
 - 密码、Token、Authorization、Cookie 脱敏。
@@ -152,7 +153,7 @@ CLI 里，结论由执行结果直接推导：全部断言通过即 `passed`，�
 ## 开发验证
 
 ```powershell
-npm run verify       # 核心类型检查 + 161 个测试（2 个宿主集成用例在未安装 Pi 包时跳过）
+npm run verify       # 核心类型检查 + 全部测试（Pi 宿主包由 npm ci 安装）
 npm run check        # 含扩展的完整类型检查，需要 Pi 宿主包
 npm run benchmark    # 12 个预埋缺陷的确定性内核基准
 npm run compat       # 解析器/校验器对一组规范的覆盖率与跳过原因

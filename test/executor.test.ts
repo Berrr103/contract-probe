@@ -85,6 +85,77 @@ test("executes a stateful plan and passes a saved token to the next request", as
 	});
 });
 
+test("跨步骤保存 Cookie，遵循 Path，显式 Cookie 覆盖同名值且执行记录脱敏", async (t) => {
+	const received: { path: string; cookie?: string }[] = [];
+	const server = createServer((request, response) => {
+		received.push({ path: request.url ?? "", ...(request.headers.cookie === undefined ? {} : { cookie: request.headers.cookie }) });
+		response.setHeader("content-type", "application/json");
+		if (request.url === "/api/login") {
+			response.setHeader("set-cookie", ["sid=server-session; Path=/api; HttpOnly", "preference=server; Path=/api"]);
+			response.end(JSON.stringify({ ok: true }));
+			return;
+		}
+		if (request.url === "/api/private" && request.headers.cookie === "sid=server-session; preference=caller") {
+			response.end(JSON.stringify({ authenticated: true }));
+			return;
+		}
+		if (request.url === "/api/private" && request.headers.cookie === undefined) {
+			response.statusCode = 401;
+			response.end(JSON.stringify({ authenticated: false }));
+			return;
+		}
+		if (request.url === "/outside" && request.headers.cookie === undefined) {
+			response.end(JSON.stringify({ isolated: true }));
+			return;
+		}
+		response.statusCode = 400;
+		response.end(JSON.stringify({ error: "unexpected cookie" }));
+	});
+	await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+	t.after(() => new Promise<void>((resolve, reject) => {
+		server.close((error) => error ? reject(error) : resolve());
+	}));
+	const address = server.address();
+	if (address === null || typeof address === "string") throw new Error("测试服务器没有 TCP 地址");
+	const baseUrl = `http://127.0.0.1:${address.port}`;
+	const plan: TestPlan = {
+		name: "cookie session",
+		steps: [
+			{ id: "login", method: "POST", path: "/api/login", assertions: [{ kind: "status", expected: 200 }] },
+			{
+				id: "private",
+				method: "GET",
+				path: "/api/private",
+				headers: { cookie: "preference=caller" },
+				assertions: [{ kind: "status", expected: 200 }, { kind: "field_equals", path: "$.authenticated", expected: true }],
+			},
+			{
+				id: "outside",
+				method: "GET",
+				path: "/outside",
+				assertions: [{ kind: "status", expected: 200 }, { kind: "field_equals", path: "$.isolated", expected: true }],
+			},
+		],
+	};
+
+	const run = await executePlan(plan, { baseUrl });
+
+	assert.equal(run.passed, true);
+	assert.deepEqual(received, [
+		{ path: "/api/login" },
+		{ path: "/api/private", cookie: "sid=server-session; preference=caller" },
+		{ path: "/outside" },
+	]);
+	assert.equal(run.steps[1]?.request.headers.cookie, "[REDACTED]");
+
+	const nextRun = await executePlan({
+		name: "cookie isolation",
+		steps: [{ id: "private", method: "GET", path: "/api/private", assertions: [{ kind: "status", expected: 401 }] }],
+	}, { baseUrl });
+	assert.equal(nextRun.passed, true);
+	assert.deepEqual(received.at(-1), { path: "/api/private" });
+});
+
 test("stops after the first failed assertion", async (t) => {
 	const server = createServer((_request, response) => {
 		response.statusCode = 500;
