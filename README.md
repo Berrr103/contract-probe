@@ -140,7 +140,7 @@ CLI 把这三步压成一个进程内的循环：读规范 → 让 planner 出�
 ## 支持范围
 
 - OpenAPI 3.x JSON 子集，解析本地 `$ref`（`#/components/...`）；
-- `servers[0].url` 必须是绝对 http(s) URL，不能含用户信息、模板变量、查询参数或 fragment；
+- 默认使用的 `servers[0].url` 必须是绝对 http(s) URL；显式 `--base-url` 可接管缺失或相对地址。两种来源都不能含用户信息、模板变量、查询参数或 fragment；
 - 读不懂的接口只跳过自己，跳过原因随 `inspect_api_spec` 返回；
 - JSON、`application/x-www-form-urlencoded`、`multipart/form-data` 请求体；
 - 合成文件零件 `{ "bytes": 1024, "filename": "a.png", "contentType": "image/png" }`，内容由执行器生成；

@@ -35,6 +35,7 @@ Session 自定义状态 + TUI 报告
 
 ```text
 CLI（src/cli.ts）                        Pi 扩展（src/extension.ts）
+  inspect / preview 只读检查                  /api-test <目标>
   run   手写/录好的计划                     /api-test <目标>
   test  模型出计划，程序定结论               模型调三个工具
         └──────────────┬──────────────┘
@@ -71,7 +72,7 @@ ContractProbe 不再创建 `new Agent()`，不再固定 DeepSeek，也不再实�
 | 模块 | 职责 |
 |---|---|
 | `src/workflow.ts` | 宿主无关的编排：单计划执行、完整循环、确定性诊断 |
-| `src/cli.ts` | `inspect` / `run` / `test` 三个子命令、退出码、报告写出 |
+| `src/cli.ts` | `inspect` / `preview` / `run` / `test` 四个子命令、退出码、报告写出 |
 | `src/cli/args.ts` | 参数解析，按子命令限定可用选项，纯函数 |
 | `src/planner/chat.ts` | 零依赖的 OpenAI 兼容客户端与 JSON 提取 |
 | `src/planner/prompt.ts` | 规划提示词，把上一次的真实结果喂回下一轮 |
@@ -113,5 +114,5 @@ ContractProbe 不再创建 `new Agent()`，不再固定 DeepSeek，也不再实�
 4. 一次工作流最多真实执行两次，防止无限重试和接口副作用累积。
 5. `passed` 只能对应通过的最新运行；缺陷结论只能对应失败运行。
 6. 第二次计划不得丢弃或放宽第一次已失败的断言：按步骤 id 与断言目标（kind + JSON Path）匹配，`status`/`field_equals` 期望值必须相同，`number_lte` 只能更小。校验在执行前（`validateRevision`），`recordRun` 再次执行同一检查；提交 `plan_failed_after_revision` 时第二次计划还必须与第一次不同。
-7. `servers[0].url` 必须是绝对 http(s) URL，不能包含用户信息、模板变量、查询参数或 fragment；查询参数应放进测试计划的请求路径。
+7. 默认使用的 `servers[0].url` 必须是绝对 http(s) URL；显式 `--base-url` 可接管缺失或相对的规范地址。两种来源都不能包含用户信息、模板变量、查询参数或 fragment；查询参数应放进测试计划的请求路径。
 8. 计划执行会调用真实接口，可能产生数据；工具声明为开放世界且可能有副作用。
