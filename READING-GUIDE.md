@@ -118,16 +118,16 @@
 
 ## 第 7 段：验证与评测
 
-1. `src/demo-api.ts`（430 行）+ `src/demo-api-cli.ts`（30 行）— 四个可独立开关的预埋缺陷，是理解"缺陷长什么样"的最短路径
+1. `src/demo-api.ts`（约 430 行）+ `src/demo-api-cli.ts`（约 30 行）— 12 个可独立开关的预埋缺陷；先读其中4个基础场景，再结合 `eval/defects.json` 看完整 ground truth
 2. 测试按此顺序读：
    - `test/executor.test.ts` — 一次有状态执行
-   - `test/defect-scenarios.test.ts` — 四个缺陷场景的参数化测试
+   - `test/defect-scenarios.test.ts` — 12个缺陷场景的参数化测试（正常实现与对应缺陷实现各跑一次）
    - `test/workflow-state.test.ts` — 状态机规则
    - `test/workflow.test.ts` — 完整循环：通过、缺陷、计划被拒绝、修订后仍失败
    - `test/plan-validator.test.ts` — 交叉校验
    - `test/compat.test.ts` — 跳过原因分类、最小计划合成、特性夹具的声明与实测是否一致
    - `test/extension.test.ts` — 用假 `ExtensionAPI` 驱动真实扩展
-3. `EVALUATION.md` — 特别注意"尚未测量"那一节，这是这个项目唯一诚实的数据边界
+3. `EVALUATION.md` — 区分确定性内核、模型评测、框架规范与第三方 smoke test，并重点看“尚未测量”
 
 ## 附：一次 `/api-test` 的调用链
 

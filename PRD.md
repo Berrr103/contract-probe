@@ -85,7 +85,7 @@ ContractProbe 是 Pi Coding Agent 的 OpenAPI 业务流程测试扩展。它让�
 5. 跨步骤 Token 和资源 ID 能正确传递。
 6. 一次工作流最多执行两个计划。
 7. 最终诊断与最新执行结果一致，并持久化到活动 Session 分支。
-8. Demo 的四种预埋缺陷能被确定性执行器识别。
+8. Demo 的12类预埋缺陷能被确定性执行器识别，对应正常实现不误报。
 9. `npm run verify` 通过。
 
 ## 7. 后续可选方向
