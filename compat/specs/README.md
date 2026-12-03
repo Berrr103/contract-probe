@@ -14,7 +14,7 @@ npm run compat
 
 | 来源 | 形态 | 值得看什么 |
 |---|---|---|
-| Petstore v3 | 3.0 JSON，最小 | 基线，应该 100% 通过 |
+| Petstore v3 | 3.0 JSON，最小 | 规范使用相对 `servers.url`，会验证默认 URL 安全策略的拒绝边界；提供受信任的绝对 base URL 后可用于线上 smoke test |
 | GitHub REST | 3.0 JSON，约 10 MB，数千个操作 | 大规模下的解析稳定性和跳过原因分布 |
 | Stripe | 原始是 YAML，需要先转 JSON | 手写规范的 `$ref` 深度和 `oneOf` 用法 |
 | Twilio | 3.0 JSON，体量大，框架风格明显 | `application/x-www-form-urlencoded` 与 `securitySchemes` 的组合 |
