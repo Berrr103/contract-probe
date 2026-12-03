@@ -1,0 +1,52 @@
+{
+  "dataset": "contract-probe-openapi-holdout-v1",
+  "frozenAt": "2026-12-03",
+  "specs": [
+    {
+      "id": "1password-events",
+      "name": "1Password Events API",
+      "vendor": "1Password",
+      "version": "1.0.0",
+      "source": "https://api.apis.guru/v2/specs/1password.com/events/1.0.0/openapi.json",
+      "snapshot": "eval/holdout/specs/1password-events-1.0.0.json",
+      "sha256": "fc37e5454d85173a4c20653ead7d528b6cf424eee48053fe35da201eff45535f",
+      "expected": {
+        "parse": "accepted",
+        "operations": 3,
+        "endpoints": 3,
+        "skipped": 0,
+        "planAccepted": 3
+      }
+    },
+    {
+      "id": "dvla-vehicle-enquiry",
+      "name": "DVLA Vehicle Enquiry API",
+      "vendor": "UK Driver and Vehicle Licensing Agency",
+      "version": "1.1.0",
+      "source": "https://api.apis.guru/v2/specs/api.gov.uk/vehicle-enquiry/1.1.0/openapi.json",
+      "snapshot": "eval/holdout/specs/dvla-vehicle-enquiry-1.1.0.json",
+      "sha256": "191ebb8631da4f454d68e7b9c5c58bb62c6621fa8c8044560be83018702e4df2",
+      "expected": {
+        "parse": "accepted",
+        "operations": 1,
+        "endpoints": 1,
+        "skipped": 0,
+        "planAccepted": 1
+      }
+    },
+    {
+      "id": "adobe-aem",
+      "name": "Adobe Experience Manager API",
+      "vendor": "Adobe",
+      "version": "3.7.1-pre.0",
+      "source": "https://api.apis.guru/v2/specs/adobe.com/aem/3.7.1-pre.0/openapi.json",
+      "snapshot": "eval/holdout/specs/adobe-aem-3.7.1-pre.0.json",
+      "sha256": "1317b181599b1b469d017c2aca663bc32ee448c0aa58ff0e5601f48a8394e704",
+      "expected": {
+        "parse": "rejected",
+        "operations": 48,
+        "reasonIncludes": "servers[0].url 必须是绝对 URL"
+      }
+    }
+  ]
+}

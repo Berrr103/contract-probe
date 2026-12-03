@@ -2,6 +2,12 @@
 
 本文件记录 ContractProbe 面向使用者的变更；格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [Unreleased]
+
+### Added
+
+- 增加冻结的第三方 OpenAPI holdout 数据集、SHA-256/版本/测量基线校验和离线 CI 门禁。
+
 ## [0.1.1] - 2026-12-03
 
 ### Added

@@ -99,6 +99,8 @@ docker compose cp probe:/reports/report.html ./report.html
 
 第三方服务 smoke test（`npm run eval:external`，见 [EXTERNAL-EVALUATION.md](./EXTERNAL-EVALUATION.md)）：对 Swagger 官方开源 Petstore 的公开运行实例发送只读 GET 请求；运行器核对固定规范快照与线上操作集合，再执行文档示例用户的登录/退出。上游来源、规范版本、快照哈希和本次运行结果写入独立报告。它验证真实第三方服务上的规范兼容与请求执行，不与自建 Demo 的缺陷检出率混算；运行说明见 [eval/external/README.md](./eval/external/README.md)。
 
+独立规范 holdout（`npm run eval:holdout`，见 [HOLDOUT-EVALUATION.md](./HOLDOUT-EVALUATION.md)）：三份来自不同 vendor、未参与规则开发的固定规范，共声明 52 个操作；当前整份规范可解析 2/3，可解析样本的最小计划可表达 4/4。Adobe AEM 因相对 `servers.url` 按预期拒绝，作为公开能力边界保留在分母中。CI 离线核对快照 SHA-256、版本和测量基线。
+
 ## 一次运行发生什么
 
 ```text
@@ -175,6 +177,7 @@ npm run test:coverage # 测试覆盖率（Node 内置 coverage）
 npm run benchmark    # 12 个预埋缺陷的确定性内核基准
 npm run compat       # 解析器/校验器对一组规范的覆盖率与跳过原因
 npm run eval:external # 对 Swagger 官方 Petstore 公开服务运行只读 smoke test（需联网）
+npm run eval:holdout # 对冻结的第三方规范做离线泛化评测
 npm run eval:model   # 模型评测，需要 DEEPSEEK_API_KEY
 npm run eval:mock    # 用示例计划检查评测流程，不调用模型
 ```
@@ -196,4 +199,4 @@ CI 跑 `check:core`、完整类型检查、lint、测试与覆盖率、基准、
 
 ## 文档
 
-代码入口是 [src/extension.ts](./src/extension.ts)（Pi 产品入口）和 [src/cli.ts](./src/cli.ts)（自动化入口），共用内核在 [src/workflow.ts](./src/workflow.ts)。设计边界见 [ARCHITECTURE.md](./ARCHITECTURE.md)，Pi 接入细节见 [PI-INTEGRATION.md](./PI-INTEGRATION.md)，产品范围见 [PRD.md](./PRD.md)，演示脚本见 [DEMO.md](./DEMO.md)，评测口径见 [EVALUATION.md](./EVALUATION.md)，规范兼容性见 [COMPATIBILITY.md](./COMPATIBILITY.md)，逐段读代码见 [READING-GUIDE.md](./READING-GUIDE.md)，变更记录见 [CHANGELOG.md](./CHANGELOG.md)。
+代码入口是 [src/extension.ts](./src/extension.ts)（Pi 产品入口）和 [src/cli.ts](./src/cli.ts)（自动化入口），共用内核在 [src/workflow.ts](./src/workflow.ts)。设计边界见 [ARCHITECTURE.md](./ARCHITECTURE.md)，Pi 接入细节见 [PI-INTEGRATION.md](./PI-INTEGRATION.md)，产品范围见 [PRD.md](./PRD.md)，演示脚本见 [DEMO.md](./DEMO.md)，评测口径见 [EVALUATION.md](./EVALUATION.md) 和 [HOLDOUT-EVALUATION.md](./HOLDOUT-EVALUATION.md)，规范兼容性见 [COMPATIBILITY.md](./COMPATIBILITY.md)，逐段读代码见 [READING-GUIDE.md](./READING-GUIDE.md)，变更记录见 [CHANGELOG.md](./CHANGELOG.md)。

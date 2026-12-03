@@ -1,6 +1,6 @@
 {
 	"extends": "./tsconfig.json",
 	"comment": "Everything that does not need the Pi host packages. CI runs this unconditionally; tsconfig.json stays best effort because the host packages are not published with the project.",
-	"include": ["src/**/*.ts", "compat/**/*.ts", "eval/external/**/*.ts", "test/**/*.ts"],
+	"include": ["src/**/*.ts", "compat/**/*.ts", "eval/external/**/*.ts", "eval/holdout/**/*.ts", "test/**/*.ts"],
 	"exclude": ["src/extension.ts", "src/extension-schemas.ts", "test/extension.test.ts"]
 }

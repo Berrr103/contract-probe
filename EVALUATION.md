@@ -1,5 +1,11 @@
 # ContractProbe 评测边界
 
+## 第三方规范 Holdout
+
+`npm run eval:holdout` 对三家不同 vendor 的固定 OpenAPI 快照执行离线解析、最小计划合成和静态校验。快照没有参与特性夹具、提示词或解析规则开发；CI 核对 SHA-256、版本和测量基线，结果见 [HOLDOUT-EVALUATION.md](./HOLDOUT-EVALUATION.md)。
+
+这项评测回答“规范泛化是否只在自建 Demo 上成立”，不发送第三方请求，也不把公开服务的偶发响应包装成缺陷检出率。真实缺陷检出率仍只对有 ground truth 的自建缺陷集报告。
+
 ## 已验证的确定性内核
 
 项目内存 Demo API 包含 12 个可独立开启的缺陷，ground truth 在 [eval/defects.json](./eval/defects.json)。其中 7 个是单步骤缺陷（一次请求即可暴露），5 个是跨步骤缺陷（需要先造状态）：单次超额退款、累计退款超额、幂等重放创建重复订单、限量商品超卖、已取消订单仍可发货。

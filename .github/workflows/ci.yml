@@ -36,7 +36,7 @@ jobs:
       - name: Tests
         run: npm test
 
-      # Coverage is reported, not gated yet: the threshold should be set once the suite stabilises.
+      # Coverage thresholds are enforced by the npm script (lines 85%, branches 75%, functions 85%).
       - name: Test coverage
         run: npm run test:coverage
 
@@ -53,6 +53,11 @@ jobs:
       # whose declared expectations fail the run when they stop holding.
       - name: Compatibility profile
         run: npm run compat
+
+      # Frozen third-party specs from distinct vendors. This is fully offline: hashes, versions,
+      # parser coverage and plan expressibility must all match the reviewed baseline.
+      - name: Third-party OpenAPI holdout
+        run: npm run eval:holdout
 
       # The Pi extension is the product surface. The CLI is exercised here as an automation
       # adapter over the same core: clean checkout, real demo service, documented exit codes.

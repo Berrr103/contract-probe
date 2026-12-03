@@ -29,6 +29,7 @@
     "COMPATIBILITY.md",
     "EVALUATION.md",
     "EXTERNAL-EVALUATION.md",
+    "HOLDOUT-EVALUATION.md",
     "DEMO.md",
     "PI-INTEGRATION.md",
     "PRD.md",
@@ -54,6 +55,8 @@
     "demo": "node src/demo-api-cli.ts",
     "benchmark": "node src/benchmark.ts",
     "eval:external": "node eval/external/run.ts",
+    "eval:holdout": "node eval/holdout/run.ts",
+    "eval:holdout:refresh": "node eval/holdout/refresh.ts",
     "eval:model": "node eval/model-eval.ts",
     "eval:mock": "node eval/model-eval.ts --mock"
   },
