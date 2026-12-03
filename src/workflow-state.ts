@@ -29,6 +29,7 @@ export type ApiFlowReportData = {
 	baseUrl: string;
 	runs: PlanRun[];
 	diagnosis: ApiFlowDiagnosis;
+	warnings?: string[];
 };
 
 /** Create the state for one `/api-test` workflow. */
@@ -133,13 +134,24 @@ function validateDiagnosis(runs: readonly PlanRun[], diagnosis: ApiFlowDiagnosis
 export function createReport(state: ApiFlowState): ApiFlowReportData {
 	if (!state.api || !state.diagnosis) throw new Error("ContractProbe 状态尚未完成");
 	if (!state.api.baseUrl) throw new Error("OpenAPI servers[0].url 缺失");
+	const sideEffectWarning = potentialSideEffectWarning(state.runs);
 	return {
 		goal: state.goal,
 		apiTitle: state.api.title,
 		baseUrl: redactUrl(state.api.baseUrl, getSensitiveRequestNames(state.api).queryNames),
 		runs: state.runs,
 		diagnosis: state.diagnosis,
+		...(sideEffectWarning === undefined ? {} : { warnings: [sideEffectWarning] }),
 	};
+}
+
+/** A retry cannot roll back a real API. Surface that uncertainty when earlier runs wrote data. */
+export function potentialSideEffectWarning(runs: readonly PlanRun[]): string | undefined {
+	if (runs.length < 2) return undefined;
+	const mutating = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+	const earlier = runs.slice(0, -1);
+	if (!earlier.some((run) => run.steps.some((step) => mutating.has(step.request.method)))) return undefined;
+	return "此前运行已发出可能改变数据的请求；修订重试不会自动回滚这些副作用，请在隔离环境中复核数据。";
 }
 
 function parseStoredState(value: unknown): ApiFlowState | undefined {

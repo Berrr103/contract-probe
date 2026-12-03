@@ -11,6 +11,7 @@ import { createModelPlanner } from "./planner/prompt.ts";
 import { renderHtmlReport } from "./report-html.ts";
 import type { ProbeOutcomeKind, ProbeReport } from "./report-html.ts";
 import { outcomeTitle, renderTextReport } from "./report-text.ts";
+import { potentialSideEffectWarning } from "./workflow-state.ts";
 import type { PlanRun } from "./types.ts";
 import { executeSinglePlan, runWorkflow } from "./workflow.ts";
 import type { WorkflowEvent } from "./workflow.ts";
@@ -175,6 +176,7 @@ function buildReport(input: {
 	outcome: ProbeReport["outcome"];
 	model?: string;
 }): ProbeReport {
+	const sideEffectWarning = potentialSideEffectWarning(input.runs);
 	return {
 		goal: input.goal,
 		outcome: input.outcome,
@@ -187,6 +189,7 @@ function buildReport(input: {
 			skipped: input.api.skipped,
 		},
 		runs: input.runs,
+		...(sideEffectWarning === undefined ? {} : { warnings: [sideEffectWarning] }),
 		generatedAt: new Date().toISOString(),
 		...(input.model === undefined ? {} : { model: input.model }),
 	};

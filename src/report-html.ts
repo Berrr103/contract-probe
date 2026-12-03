@@ -29,6 +29,7 @@ export type ProbeReport = {
 		skipped: OpenApiSummary["skipped"];
 	};
 	runs: PlanRun[];
+	warnings?: string[];
 	generatedAt: string;
 	model?: string;
 };
@@ -62,6 +63,7 @@ ${STYLE}
 		<div class="verdict-label">${escapeHtml(verdictTitle(report.outcome.kind))}</div>
 		<p>${escapeHtml(report.outcome.analysis)}</p>
 	</section>
+	${renderWarnings(report.warnings)}
 
 	<section class="stats">
 		${stat("执行次数", String(report.runs.length))}
@@ -92,6 +94,11 @@ ${STYLE}
 </body>
 </html>
 `;
+}
+
+function renderWarnings(warnings: readonly string[] | undefined): string {
+	if (!warnings || warnings.length === 0) return "";
+	return `<section class="warning"><strong>运行提示</strong><ul>${warnings.map((warning) => `<li>${escapeHtml(warning)}</li>`).join("")}</ul></section>`;
 }
 
 function renderRun(run: PlanRun, index: number, total: number): string {
@@ -309,6 +316,9 @@ h1 { font-size: 30px; line-height:1.25; margin: 6px 0 14px; letter-spacing:-.02e
 .verdict-fail .verdict-label { color: var(--fail); }
 .verdict-warn { border-left-color: var(--warn); background: linear-gradient(0deg, var(--warn-bg), #fff 60%); }
 .verdict-warn .verdict-label { color: var(--warn); }
+.warning { background:var(--warn-bg); border:1px solid #f1d28a; border-radius:10px; padding:12px 16px; margin: 0 0 16px; color:#694b00; }
+.warning strong { display:block; margin-bottom:4px; }
+.warning ul { margin:0; padding-left:20px; }
 .stats { display:grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap:12px; margin-bottom: 24px; }
 .stat { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px 14px; }
 .stat-value { font-size:20px; font-weight:650; letter-spacing:-.01em; }

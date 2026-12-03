@@ -220,6 +220,7 @@ function renderReportText(report: ApiFlowReportData): string {
 		`结论：${describeDiagnosis(report.diagnosis.kind)}`,
 		steps,
 		`分析：${report.diagnosis.analysis}`,
+		...(report.warnings?.length ? ["运行提示：", ...report.warnings.map((warning) => `⚠ ${warning}`)] : []),
 	].join("\n");
 }
 

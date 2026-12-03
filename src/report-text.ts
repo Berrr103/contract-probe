@@ -35,6 +35,11 @@ export function renderTextReport(report: ProbeReport): string {
 
 	lines.push(`结论：${outcomeTitle(report.outcome.kind)}`);
 	lines.push(report.outcome.analysis);
+	if (report.warnings && report.warnings.length > 0) {
+		lines.push("");
+		lines.push("运行提示：");
+		for (const warning of report.warnings) lines.push(`  ⚠ ${warning}`);
+	}
 	if (report.api.skipped.length > 0) {
 		lines.push("");
 		lines.push(`无法执行的接口（${report.api.skipped.length}）：`);

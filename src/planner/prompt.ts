@@ -1,6 +1,8 @@
 import type { PlanRun } from "../types.ts";
 import type { PlanAttempt, Planner } from "../workflow.ts";
 import { chatCompletion, parseJsonObject } from "./chat.ts";
+import { getSensitiveRequestNames } from "../openapi-parser.ts";
+import { redactTestPlan } from "../redaction.ts";
 
 /**
  * The planning prompt and the model-backed planner.
@@ -88,13 +90,21 @@ export function buildPlannerPrompt(attempt: PlanAttempt): string {
 	}
 
 	if (attempt.previous !== undefined) {
+		// The previous plan is untrusted user/model input. Redact it before it is sent to a
+		// model provider again; the execution record is already redacted, but the raw plan may
+		// contain literal bearer tokens, API keys, or passwords.
+		const sensitive = getSensitiveRequestNames(attempt.api);
+		const safePreviousPlan = redactTestPlan(attempt.previous.plan, {
+			sensitiveHeaderNames: sensitive.headerNames,
+			sensitiveQueryNames: sensitive.queryNames,
+		});
 		lines.push(
 			"",
 			"上一次计划已经执行，结果如下：",
 			renderRun(attempt.previous.run),
 			"",
 			"上一次的计划：",
-			JSON.stringify(attempt.previous.plan, null, 2),
+			JSON.stringify(safePreviousPlan, null, 2),
 			"",
 			"修订规则：不得删除或放宽已经失败的断言。相同步骤 id 与断言目标下，status 和 field_equals 的期望值必须保持不变，number_lte 只能更严格。",
 			"如果失败原因是接口确实违反了规范，请保留能证明它的断言，不要为了让它通过而改写期望值。",
@@ -105,6 +115,10 @@ export function buildPlannerPrompt(attempt: PlanAttempt): string {
 }
 
 function renderRun(run: PlanRun): string {
+	// Persisted/session state is an untrusted boundary. Older entries (and recovery paths) may not
+	// contain a complete execution record; the revision prompt must still be buildable so the model
+	// can receive the redacted previous plan and repair it.
+	if (!Array.isArray(run?.steps)) return "（上一轮没有可用的执行结果）";
 	const steps = run.steps.map((step) => {
 		const head = `${step.passed ? "PASS" : "FAIL"} ${step.request.method} ${step.stepId} -> HTTP ${step.response?.status ?? "无响应"}`;
 		const assertions = step.assertions

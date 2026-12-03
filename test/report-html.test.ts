@@ -131,3 +131,18 @@ test("文本报告保留退出码之外需要人看到的信息", () => {
 	assert.match(text, /✗ 状态码预期为 400，实际为 200/);
 	assert.match(text, /结论：确认接口缺陷/);
 });
+
+test("重试前已写入数据时，报告明确提示可能存在副作用", () => {
+	const secondRun = run({
+		planFingerprint: "1".repeat(64),
+		startedAt: "2026-12-02T03:01:00.000Z",
+		finishedAt: "2026-12-02T03:01:01.000Z",
+	});
+	const withRetry = report({
+		runs: [run(), secondRun],
+		warnings: ["此前运行已发出可能改变数据的请求；修订重试不会自动回滚这些副作用，请在隔离环境中复核数据。"],
+	});
+	const text = renderTextReport(withRetry);
+	assert.match(text, /不会自动回滚/);
+	assert.match(renderHtmlReport(withRetry), /运行提示/);
+});
