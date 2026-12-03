@@ -20,6 +20,12 @@ test("inspect 只需要 --spec，quiet 是开关而不是取值", () => {
 		spec: "api.json",
 		quiet: true,
 	});
+	assert.deepEqual(parseArgv(["inspect", "--spec", "api.json", "--base-url", "https://staging.example.com"]), {
+		command: "inspect",
+		spec: "api.json",
+		baseUrl: "https://staging.example.com",
+		quiet: false,
+	});
 });
 
 test("run 解析出计划、覆盖地址和两个输出路径", () => {

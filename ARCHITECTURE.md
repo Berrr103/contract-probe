@@ -99,7 +99,7 @@ ContractProbe 不再创建 `new Agent()`，不再固定 DeepSeek，也不再实�
 
 ## 状态与分支
 
-每次状态变化通过 `pi.appendEntry("api-flow-state", state)` 保存。状态里包含每次提交的计划（`PlanRun.plan`，请求头、body 和 path query 已脱敏，敏感断言期望值以哈希保存，变量保持未替换）、未脱敏计划的哈希（`PlanRun.planFingerprint`）和它的执行结果，所以修订判定可以比较两次的断言，并确认第二次计划确实发生了变化。状态格式版本为 4；旧版本或不满足要求的条目在恢复时被丢弃。
+每次状态变化通过 `pi.appendEntry("api-flow-state", state)` 保存。状态里包含每次提交的计划（`PlanRun.plan`，请求头、body 和 path query 已脱敏，敏感断言期望值以哈希保存，变量保持未替换）、未脱敏计划的哈希（`PlanRun.planFingerprint`）和它的执行结果，所以修订判定可以比较两次的断言，并确认第二次计划确实发生了变化。状态格式版本为 5；用户显式指定的 Base URL 随分支持久化，旧版本或不满足要求的条目在恢复时被丢弃。
 
 扩展在 `session_start` 和 `session_tree` 时只扫描当前活动分支的 `getBranch()`，恢复最后一条有效状态。因此从旧消息分叉后，ContractProbe 会恢复该分支当时的测试状态，而不是读取已放弃分支的结果。
 

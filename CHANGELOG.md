@@ -4,9 +4,19 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-03
+
 ### Added
 
 - 增加冻结的第三方 OpenAPI holdout 数据集、SHA-256/版本/测量基线校验和离线 CI 门禁。
+- Pi `/api-test` 支持 `--spec` 和 `--base-url`，可选择非默认位置的规范并安全覆盖测试服务地址。
+- CLI `inspect` 同样接受 `--base-url`，与 preview/run/test 的解析行为保持一致。
+
+### Changed
+
+- CLI 与 Pi 的 Base URL 覆盖在规范解析阶段生效，可接管缺失或相对的 `servers[0].url`。
+- Session 状态格式升级到 v5，以安全持久化用户选择的 Base URL；旧版本的未完成测试状态不会恢复。
+- 增加 OpenAI 兼容模型客户端的本地 HTTP 边界测试，覆盖文本与分段响应、usage、供应商错误和非法响应。
 
 ## [0.1.1] - 2026-12-03
 

@@ -47,6 +47,12 @@ appendEntry("api-flow-report") → TUI 自定义 renderer
 
 写计划（POST、PUT、PATCH、DELETE）通过全部静态校验后，会先显示不含 Header/Body 的计划摘要、目标地址和写请求数量，并调用 Pi 的确认对话框；用户取消时不会发出请求。无 UI 的运行模式默认拒绝写计划。使用 `/api-test --read-only <目标>` 可强制只读，写方法在 HTTP 前直接被拒绝。
 
+规范不在默认位置时使用 `/api-test --spec <path> <目标>`；规范缺少 `servers[0].url`、使用相对地址，或需要指向隔离测试环境时，增加 `--base-url <绝对 http(s) URL>`。覆盖在解析阶段生效，不会先被规范中的相对地址阻断；它不接受凭据、查询参数、fragment 或模板变量，并随当前 Session 分支持久化。路径包含空格时使用引号，例如：
+
+```text
+/api-test --spec "docs/public api.json" --base-url https://staging.example.com/api --read-only 检查订单读取
+```
+
 每次 `execute_api_test` 都创建隔离的 Cookie jar：响应的 `Set-Cookie` 会按 Domain、Path、Secure 和过期时间规则应用到后续步骤，但不会跨测试轮次保存。报告中的 Cookie header 会脱敏；显式计划 Cookie 中同名键优先于 jar 值。
 
 ## 安装方式

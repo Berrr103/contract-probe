@@ -44,7 +44,7 @@ ContractProbe 是 Pi Coding Agent 的 OpenAPI 业务流程测试扩展。它让�
 
 ### 4.2 规范与计划约束
 
-- 自动查找四个明确位置的 OpenAPI JSON；
+- 自动查找四个明确位置的 OpenAPI JSON，也允许显式指定规范路径和测试服务地址；
 - 解析 OpenAPI 3.x 子集；
 - 计划只允许使用规范存在的路径和方法；
 - 受保护接口必须满足 OpenAPI 声明的认证要求（Authorization、API key 或 Cookie）；负向用例可显式断言 401/403；
@@ -95,7 +95,6 @@ ContractProbe 是 Pi Coding Agent 的 OpenAPI 业务流程测试扩展。它让�
 
 只有 MVP 稳定后才考虑：
 
-- `/api-test --spec <path> --base-url <url>` 参数；
 - YAML OpenAPI；
 - 更复杂的 JSON Path（通配符、过滤表达式等）；
 - 扩展内多次运行的稳定性与 Token 成本统计（当前模型评测只统计单轮规划）。

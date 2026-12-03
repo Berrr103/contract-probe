@@ -9,7 +9,7 @@ export type Command = "help" | "inspect" | "preview" | "run" | "test";
 
 export type ParsedArgs =
 	| { command: "help" }
-	| { command: "inspect"; spec: string; quiet: boolean }
+	| { command: "inspect"; spec: string; baseUrl?: string; quiet: boolean }
 	| { command: "preview"; spec: string; plan: string; baseUrl?: string; quiet: boolean }
 	| {
 			command: "run";
@@ -58,7 +58,7 @@ export const EXIT = {
 
 const ALLOWED: Record<Command, readonly string[]> = {
 	help: [],
-	inspect: ["spec", "quiet"],
+	inspect: ["spec", "base-url", "quiet"],
 	preview: ["spec", "plan", "base-url", "quiet"],
 	run: ["spec", "plan", "base-url", "timeout", "json", "html", "quiet", "read-only"],
 	test: [
@@ -109,7 +109,12 @@ export function parseArgv(argv: readonly string[], env: Record<string, string | 
 	};
 
 	if (first === "inspect") {
-		return { command: "inspect", spec, quiet };
+		return {
+			command: "inspect",
+			spec,
+			...(baseUrl === undefined ? {} : { baseUrl }),
+			quiet,
+		};
 	}
 	if (first === "preview") {
 		return {

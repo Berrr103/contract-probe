@@ -55,6 +55,11 @@ export type OpenApiSummary = {
 	skipped: OpenApiSkippedEndpoint[];
 };
 
+export type OpenApiLoadOptions = {
+	/** Use this deployment address without requiring servers[0].url to be usable. */
+	baseUrl?: string;
+};
+
 /** Return credential locations that must be hidden from persisted HTTP traces. */
 export function getSensitiveRequestNames(api: OpenApiSummary): {
 	headerNames: string[];
@@ -71,13 +76,16 @@ export function getSensitiveRequestNames(api: OpenApiSummary): {
 }
 
 /** Load the small OpenAPI 3.x subset needed by the ContractProbe planner. */
-export async function loadOpenApi(openApiPath: string): Promise<OpenApiSummary> {
+export async function loadOpenApi(
+	openApiPath: string,
+	options: OpenApiLoadOptions = {},
+): Promise<OpenApiSummary> {
 	const value: unknown = JSON.parse(await readFile(openApiPath, "utf8"));
-	return parseOpenApi(value);
+	return parseOpenApi(value, options);
 }
 
 /** Parse OpenAPI JSON received at the file trust boundary into planner-facing facts. */
-export function parseOpenApi(value: unknown): OpenApiSummary {
+export function parseOpenApi(value: unknown, options: OpenApiLoadOptions = {}): OpenApiSummary {
 	const document = requireObject(value, "OpenAPI document");
 	const version = requireString(document.openapi, "openapi");
 	if (!version.startsWith("3.")) throw new Error(`只支持 OpenAPI 3.x，实际为 ${version}`);
@@ -130,10 +138,13 @@ export function parseOpenApi(value: unknown): OpenApiSummary {
 		throw new Error(`OpenAPI document 没有可执行的 HTTP 接口${detail}`);
 	}
 
+	const baseUrl = options.baseUrl === undefined
+		? document.servers === undefined ? undefined : parseBaseUrl(document.servers)
+		: parseHttpBaseUrl(options.baseUrl, "覆盖的 Base URL");
 	return {
 		title: requireString(info.title, "info.title"),
 		version: requireString(info.version, "info.version"),
-		...(document.servers === undefined ? {} : { baseUrl: parseBaseUrl(document.servers) }),
+		...(baseUrl === undefined ? {} : { baseUrl }),
 		securitySchemes,
 		endpoints: executableEndpoints,
 		skipped,
@@ -452,24 +463,28 @@ function parseBaseUrl(value: unknown): string {
 	const servers = requireArray(value, "servers");
 	if (servers.length === 0) throw new Error("servers 不能为空");
 	const url = requireString(requireObject(servers[0], "servers[0]").url, "servers[0].url");
-	if (url.includes("{")) throw new Error("servers[0].url 不支持模板变量");
+	return parseHttpBaseUrl(url, "servers[0].url");
+}
+
+function parseHttpBaseUrl(url: string, label: string): string {
+	if (url.includes("{") || url.includes("}")) throw new Error(`${label} 不支持模板变量`);
 	let parsed: URL;
 	try {
 		parsed = new URL(url);
 	} catch {
-		throw new Error("servers[0].url 必须是绝对 URL");
+		throw new Error(`${label} 必须是绝对 URL`);
 	}
 	if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-		throw new Error(`servers[0].url 必须是 http(s) URL，实际为 ${url}`);
+		throw new Error(`${label} 必须是 http(s) URL，实际为 ${url}`);
 	}
 	if (parsed.username !== "" || parsed.password !== "") {
-		throw new Error("servers[0].url 不能包含用户名或密码");
+		throw new Error(`${label} 不能包含用户名或密码`);
 	}
 	if (parsed.search !== "") {
-		throw new Error("servers[0].url 不支持查询参数；请把参数放进测试计划的请求路径");
+		throw new Error(`${label} 不支持查询参数；请把参数放进测试计划的请求路径`);
 	}
 	if (parsed.hash !== "") {
-		throw new Error("servers[0].url 不支持 fragment");
+		throw new Error(`${label} 不支持 fragment`);
 	}
 	return url;
 }

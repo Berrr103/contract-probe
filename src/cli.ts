@@ -47,37 +47,35 @@ async function main(argv: readonly string[]): Promise<number> {
 }
 
 async function preview(args: Extract<ParsedArgs, { command: "preview" }>): Promise<number> {
-	const api = await loadOpenApi(args.spec);
-	const baseUrl = args.baseUrl ?? api.baseUrl;
+	const api = await loadOpenApi(args.spec, { baseUrl: args.baseUrl });
+	const baseUrl = api.baseUrl;
 	if (baseUrl === undefined) {
 		throw new UsageError("OpenAPI 没有 servers[0].url，请用 --base-url 指定被测服务地址");
 	}
-	const effectiveApi: OpenApiSummary = api.baseUrl === baseUrl ? api : { ...api, baseUrl };
 	const plan = await loadTestPlan(args.plan);
-	preparePlan(plan, effectiveApi);
+	preparePlan(plan, api);
 	if (!args.quiet) process.stdout.write(`${renderPlanPreview(plan)}\n目标：${baseUrl}\n校验：通过（未发送请求）\n`);
 	return EXIT.passed;
 }
 
 async function inspect(args: Extract<ParsedArgs, { command: "inspect" }>): Promise<number> {
-	const api = await loadOpenApi(args.spec);
+	const api = await loadOpenApi(args.spec, { baseUrl: args.baseUrl });
 	if (!args.quiet) process.stdout.write(`${JSON.stringify(api, null, 2)}\n`);
 	return EXIT.passed;
 }
 
 async function run(args: Extract<ParsedArgs, { command: "run" }>): Promise<number> {
-	const api = await loadOpenApi(args.spec);
-	const baseUrl = args.baseUrl ?? api.baseUrl;
+	const api = await loadOpenApi(args.spec, { baseUrl: args.baseUrl });
+	const baseUrl = api.baseUrl;
 	if (baseUrl === undefined) {
 		throw new UsageError("OpenAPI 没有 servers[0].url，请用 --base-url 指定被测服务地址");
 	}
-	const effectiveApi: OpenApiSummary = api.baseUrl === baseUrl ? api : { ...api, baseUrl };
 	const plan = await loadTestPlan(args.plan);
 
 	let runs: PlanRun[];
 	let outcome: ProbeReport["outcome"];
 	try {
-		const executed = await executeSinglePlan(plan, effectiveApi, {
+		const executed = await executeSinglePlan(plan, api, {
 			baseUrl,
 			...(args.readOnly ? { readOnly: true } : {}),
 			...(args.timeoutMs === undefined ? {} : { timeoutMs: args.timeoutMs }),
@@ -92,7 +90,7 @@ async function run(args: Extract<ParsedArgs, { command: "run" }>): Promise<numbe
 
 	const report: ProbeReport = buildReport({
 		goal: `执行计划：${plan.name}`,
-		api: effectiveApi,
+		api,
 		specPath: args.spec,
 		runs,
 		outcome,
@@ -251,7 +249,7 @@ function errorMessage(error: unknown): string {
 const USAGE = `ContractProbe — 用 OpenAPI 验证有状态业务流程，模型只写计划，判定由确定性内核完成。
 
 用法：
-  contract-probe inspect --spec <openapi.json>
+	contract-probe inspect --spec <openapi.json> [--base-url <url>]
 	contract-probe preview --spec <openapi.json> --plan <plan.json> [--base-url <url>]
   contract-probe run     --spec <openapi.json> --plan <plan.json> [options]
   contract-probe test    --spec <openapi.json> --goal <目标> [options]

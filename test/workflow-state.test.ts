@@ -28,6 +28,22 @@ const api: OpenApiSummary = {
 	skipped: [],
 };
 
+test("用户指定的 Base URL 覆盖规范地址并随状态安全恢复", () => {
+	const initial = createApiFlowState(
+		"检测退款",
+		"demo/openapi.json",
+		true,
+		"https://staging.example.com/api",
+	);
+	const inspected = recordInspection(initial, api);
+	assert.equal(inspected.api?.baseUrl, "https://staging.example.com/api");
+	assert.equal(restoreApiFlowState([customEntry(inspected, "override")])?.baseUrlOverride, "https://staging.example.com/api");
+	assert.equal(
+		restoreApiFlowState([customEntry({ ...inspected, baseUrlOverride: "https://user:secret@example.com" }, "unsafe")]),
+		undefined,
+	);
+});
+
 test("ContractProbe 状态要求先检查规范，再执行并提交一致的诊断", () => {
 	const initial = createApiFlowState("检测退款", "demo/openapi.json");
 	assert.throws(() => recordRun(initial, createRun(false)), /先调用 inspect_api_spec/);

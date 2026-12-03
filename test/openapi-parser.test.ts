@@ -70,6 +70,24 @@ test("解析 FastAPI 生成的规范：解引用 $ref，坏接口只跳过自己
 	assert.deepEqual(summary.skipped, []);
 });
 
+test("显式 Base URL 可接管缺失或相对的 servers 地址", () => {
+	const document = {
+		openapi: "3.0.3",
+		info: { title: "relative", version: "1" },
+		servers: [{ url: "/api/v1" }],
+		paths: { "/ping": { get: { responses: { "200": { description: "ok" } } } } },
+	};
+	assert.throws(() => parseOpenApi(document), /必须是绝对 URL/);
+	assert.equal(
+		parseOpenApi(document, { baseUrl: "https://staging.example.com/api/v1" }).baseUrl,
+		"https://staging.example.com/api/v1",
+	);
+	assert.throws(
+		() => parseOpenApi(document, { baseUrl: "https://user:secret@example.com" }),
+		/覆盖的 Base URL 不能包含用户名或密码/,
+	);
+});
+
 test("递归 schema 解引用会终止", () => {
 	const summary = parseOpenApi({
 		openapi: "3.0.3",

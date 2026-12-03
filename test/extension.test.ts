@@ -51,11 +51,20 @@ test("Extension 注册命令和三个工具，并由 /api-test 启动当前 Pi T
 		isIdle: () => true,
 		ui: { notify: () => undefined },
 	} as unknown as ExtensionCommandContext;
-	await command("检测超额退款", context);
+	await command("--spec demo/openapi.json --base-url https://staging.example.com/api --read-only 检测超额退款", context);
 
 	assert.equal(entries[0]?.customType, API_FLOW_STATE_ENTRY);
+	assert.deepEqual(entries[0]?.data, {
+		version: 5,
+		goal: "检测超额退款",
+		specPath: path.resolve("demo/openapi.json"),
+		baseUrlOverride: "https://staging.example.com/api",
+		readOnly: true,
+		runs: [],
+	});
 	assert.match(userMessages[0] ?? "", /inspect_api_spec/);
 	assert.match(userMessages[0] ?? "", /检测超额退款/);
+	assert.match(userMessages[0] ?? "", /https:\/\/staging\.example\.com\/api/);
 });
 
 test("提交最终诊断后 execute_api_test 不再发送真实请求", { skip: skipHost }, async (t) => {

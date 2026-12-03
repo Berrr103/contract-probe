@@ -14,6 +14,8 @@ CLI 和 Pi 扩展是同一个内核的两个前端：同样的解析器、同样
 
 ```bash
 node src/cli.ts inspect --spec demo/openapi.json
+# 规范使用相对 servers.url 时：
+node src/cli.ts inspect --spec openapi.json --base-url https://staging.example.com/api
 ```
 
 输出与模型在 `inspect_api_spec` 里看到的事实完全一致：接口、参数、请求体编码、安全方案，以及一份 `skipped` 清单（无法执行的接口和原因）。`skipped` 不是错误日志，它是这个项目对自己能力边界的声明。
@@ -71,6 +73,8 @@ node src/cli.ts test \
 
 模型看不到缺陷名，也看不到任何 ground truth，只拿到规范事实和上一次的执行结果。
 
+`--base-url` 在规范解析阶段生效，所以规范没有 `servers` 或使用 `/api/v1` 这类相对地址时也能执行；覆盖值必须是无凭据、无查询参数、无 fragment、无模板变量的绝对 http(s) URL。
+
 ## 退出码
 
 | 码 | 含义 | 典型原因 |
@@ -86,7 +90,7 @@ node src/cli.ts test \
 ## 在 CI 里当门禁
 
 ```yaml
-- uses: Berrr103/contract-probe@v0.1.0
+- uses: Berrr103/contract-probe@v0.2.0
   with:
     spec: openapi.json
     goal: 检测超额退款

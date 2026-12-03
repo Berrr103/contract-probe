@@ -5,6 +5,7 @@ import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-a
 import { Box, Text } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
 
+import { ApiTestCommandUsageError, parseApiTestCommandArgs } from "./extension-command.ts";
 import { executePlan } from "./executor.ts";
 import { DiagnosisSchema, TestPlanSchema } from "./extension-schemas.ts";
 import {
@@ -55,10 +56,17 @@ export default function apiFlowExtension(pi: ExtensionAPI): void {
 	pi.registerCommand("api-test", {
 		description: "根据当前项目的 OpenAPI 执行一次有状态接口测试",
 		handler: async (args, ctx) => {
-			const parsed = parseCommandArgs(args);
+			let parsed: ReturnType<typeof parseApiTestCommandArgs>;
+			try {
+				parsed = parseApiTestCommandArgs(args);
+			} catch (error) {
+				const message = error instanceof ApiTestCommandUsageError ? error.message : String(error);
+				ctx.ui.notify(`${message}\n用法：/api-test [--read-only] [--spec <path>] [--base-url <url>] <测试目标>`, "warning");
+				return;
+			}
 			const goal = parsed.goal;
 			if (!goal) {
-				ctx.ui.notify("用法：/api-test [--read-only] <测试目标>", "warning");
+				ctx.ui.notify("用法：/api-test [--read-only] [--spec <path>] [--base-url <url>] <测试目标>", "warning");
 				return;
 			}
 			if (!ctx.isIdle()) {
@@ -66,14 +74,17 @@ export default function apiFlowExtension(pi: ExtensionAPI): void {
 				return;
 			}
 
-			const specPath = await findOpenApi(ctx.cwd);
+			const specPath = parsed.spec === undefined
+				? await findOpenApi(ctx.cwd)
+				: await findExplicitOpenApi(ctx.cwd, parsed.spec);
 			if (!specPath) {
-				ctx.ui.notify(`未找到 OpenAPI：${OPENAPI_CANDIDATES.join("、")}`, "error");
+				const target = parsed.spec ?? OPENAPI_CANDIDATES.join("、");
+				ctx.ui.notify(`未找到 OpenAPI：${target}`, "error");
 				return;
 			}
 
-			persist(createApiFlowState(goal, specPath, parsed.readOnly));
-			pi.sendUserMessage(buildWorkflowPrompt(goal, specPath, parsed.readOnly));
+			persist(createApiFlowState(goal, specPath, parsed.readOnly, parsed.baseUrl));
+			pi.sendUserMessage(buildWorkflowPrompt(goal, specPath, parsed.readOnly, parsed.baseUrl));
 		},
 	});
 
@@ -86,12 +97,15 @@ export default function apiFlowExtension(pi: ExtensionAPI): void {
 		annotations: { readOnlyHint: true },
 		async execute() {
 			const active = requireState();
-			const api = await loadOpenApi(active.specPath);
-			if (!api.baseUrl) throw new Error("OpenAPI 必须在 servers[0].url 中提供测试服务地址");
-			persist(recordInspection(active, api));
+			const api = await loadOpenApi(active.specPath, { baseUrl: active.baseUrlOverride });
+			const inspected = recordInspection(active, api);
+			if (!inspected.api?.baseUrl) {
+				throw new Error("OpenAPI 必须在 servers[0].url 中提供测试服务地址，或通过 /api-test --base-url 指定");
+			}
+			persist(inspected);
 			return {
-				content: [{ type: "text", text: JSON.stringify(api, null, 2) }],
-				details: api,
+				content: [{ type: "text", text: JSON.stringify(inspected.api, null, 2) }],
+				details: inspected.api,
 			};
 		},
 	});
@@ -202,19 +216,21 @@ async function findOpenApi(cwd: string): Promise<string | undefined> {
 	return undefined;
 }
 
-function parseCommandArgs(args: string): { goal: string; readOnly: boolean } {
-	const trimmed = args.trim();
-	if (trimmed === "--read-only") return { goal: "", readOnly: true };
-	if (trimmed.startsWith("--read-only ")) {
-		return { goal: trimmed.slice("--read-only ".length).trim(), readOnly: true };
+async function findExplicitOpenApi(cwd: string, requested: string): Promise<string | undefined> {
+	const candidatePath = path.resolve(cwd, requested);
+	try {
+		await access(candidatePath);
+		return candidatePath;
+	} catch {
+		return undefined;
 	}
-	return { goal: trimmed, readOnly: false };
 }
 
-function buildWorkflowPrompt(goal: string, specPath: string, readOnly: boolean): string {
+function buildWorkflowPrompt(goal: string, specPath: string, readOnly: boolean, baseUrl?: string): string {
 	return [
 		`使用 ContractProbe 测试目标：${goal}`,
 		`OpenAPI 文件：${specPath}`,
+		...(baseUrl === undefined ? [] : [`用户指定的 Base URL：${baseUrl}`]),
 		readOnly
 			? "当前为只读模式：计划只能包含 GET；任何写请求都会在发送前被程序拒绝。"
 			: "包含 POST、PUT、PATCH 或 DELETE 的计划会在执行前向用户展示摘要并要求确认。",

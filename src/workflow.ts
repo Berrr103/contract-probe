@@ -164,16 +164,19 @@ export async function executeSinglePlan(
  * always produces the same conclusion, and a model cannot talk a failed assertion into a pass.
  */
 export async function runWorkflow(options: RunWorkflowOptions): Promise<WorkflowResult> {
-	const api = await loadOpenApi(options.specPath);
-	const baseUrl = options.baseUrl ?? api.baseUrl;
+	const api = await loadOpenApi(options.specPath, { baseUrl: options.baseUrl });
+	const baseUrl = api.baseUrl;
 	if (baseUrl === undefined) {
 		throw new Error("OpenAPI 没有 servers[0].url，请用 --base-url 指定被测服务地址");
 	}
 	// Every later stage reads the effective target from the inspected facts, so a --base-url override
 	// shows up in the report instead of the address the spec happens to document.
-	const inspected: OpenApiSummary = api.baseUrl === baseUrl ? api : { ...api, baseUrl };
+	const inspected = api;
 
-	let state = recordInspection(createApiFlowState(options.goal, options.specPath), inspected);
+	let state = recordInspection(
+		createApiFlowState(options.goal, options.specPath, false, options.baseUrl),
+		inspected,
+	);
 	options.onEvent?.({ kind: "inspected", api: inspected });
 
 	const maxAttempts = Math.max(1, options.maxAttempts ?? MAX_EXECUTIONS + 1);

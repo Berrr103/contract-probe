@@ -23,7 +23,13 @@
 pi install git:github.com/Berrr103/contract-probe
 ```
 
-之后启动 `pi`，在项目目录中使用 `/api-test <目标>`。更新和卸载方式见 [PI-INTEGRATION.md](./PI-INTEGRATION.md)。
+之后启动 `pi`，在项目目录中使用 `/api-test <目标>`。规范不在默认位置或需要指向测试环境时，可显式指定：
+
+```text
+/api-test --spec docs/openapi.json --base-url https://staging.example.com/api 检查超额退款
+```
+
+路径包含空格时使用引号；`--read-only` 可与上述选项组合。显式 `--base-url` 在解析阶段生效，因此可以接管缺失、相对或不可用的 `servers[0].url`。更新和卸载方式见 [PI-INTEGRATION.md](./PI-INTEGRATION.md)。
 
 如果想从源码验证或开发，在仓库根目录克隆后安装依赖并验证：
 
@@ -149,6 +155,7 @@ CLI 把这三步压成一个进程内的循环：读规范 → 让 planner 出�
 ## 执行安全
 
 - Pi 中的写计划会在执行前展示目标地址、步骤和写请求数量，必须由用户确认；取消后不会发送请求；
+- Pi 支持 `/api-test --spec <path> --base-url <url> <目标>`；覆盖地址可接管缺失或相对的 `servers[0].url`，并随当前 Session 分支持久化；
 - `/api-test --read-only <目标>` 强制只读，POST、PUT、PATCH、DELETE 会在 HTTP 前被拒绝；
 - CLI 可用 `preview` 做纯静态预览，用 `--read-only` 建立同样的只读边界；
 - 非交互 Pi 模式无法取得确认，因此默认拒绝写请求；

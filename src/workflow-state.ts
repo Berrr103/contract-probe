@@ -1,5 +1,6 @@
 import { getSensitiveRequestNames } from "./openapi-parser.ts";
 import type { OpenApiEndpoint, OpenApiSecurityScheme, OpenApiSummary } from "./openapi-parser.ts";
+import { validateBaseUrlOverride } from "./extension-command.ts";
 import { parseTestPlan } from "./plan-loader.ts";
 import { redactUrl, redactedValueMatches } from "./redaction.ts";
 import type { SessionEntryLike } from "./session-entry.ts";
@@ -15,9 +16,11 @@ export type ApiFlowDiagnosis =
 	| { kind: "plan_failed_after_revision"; analysis: string };
 
 export type ApiFlowState = {
-	version: 4;
+	version: 5;
 	goal: string;
 	specPath: string;
+	/** Explicit endpoint selected by the user instead of OpenAPI servers[0].url. */
+	baseUrlOverride?: string;
 	/** When true, mutating HTTP methods are rejected before execution. */
 	readOnly?: boolean;
 	api?: OpenApiSummary;
@@ -35,8 +38,20 @@ export type ApiFlowReportData = {
 };
 
 /** Create the state for one `/api-test` workflow. */
-export function createApiFlowState(goal: string, specPath: string, readOnly = false): ApiFlowState {
-	return { version: 4, goal, specPath, ...(readOnly ? { readOnly: true } : {}), runs: [] };
+export function createApiFlowState(
+	goal: string,
+	specPath: string,
+	readOnly = false,
+	baseUrlOverride?: string,
+): ApiFlowState {
+	return {
+		version: 5,
+		goal,
+		specPath,
+		...(baseUrlOverride === undefined ? {} : { baseUrlOverride }),
+		...(readOnly ? { readOnly: true } : {}),
+		runs: [],
+	};
 }
 
 /**
@@ -58,7 +73,10 @@ export function restoreApiFlowState(entries: readonly SessionEntryLike[]): ApiFl
 
 /** Attach the inspected OpenAPI facts to the active workflow. */
 export function recordInspection(state: ApiFlowState, api: OpenApiSummary): ApiFlowState {
-	return { ...state, api };
+	return {
+		...state,
+		api: state.baseUrlOverride === undefined ? api : { ...api, baseUrl: state.baseUrlOverride },
+	};
 }
 
 /** Add one deterministic execution while enforcing the workflow retry budget. */
@@ -160,9 +178,10 @@ function parseStoredState(value: unknown): ApiFlowState | undefined {
 	// Session JSONL is a persisted trust boundary. Ignore incompatible or corrupt entries.
 	if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined;
 	const object = value as Record<string, unknown>;
-	if (object.version !== 4 || typeof object.goal !== "string" || typeof object.specPath !== "string") {
+	if (object.version !== 5 || typeof object.goal !== "string" || typeof object.specPath !== "string") {
 		return undefined;
 	}
+	if (object.baseUrlOverride !== undefined && !isStoredBaseUrlOverride(object.baseUrlOverride)) return undefined;
 	if (object.readOnly !== undefined && typeof object.readOnly !== "boolean") return undefined;
 	if (!Array.isArray(object.runs) || object.runs.length > MAX_EXECUTIONS || !object.runs.every(isStoredRun)) {
 		return undefined;
@@ -400,6 +419,16 @@ function isHttpUrl(value: unknown): value is string {
 	try {
 		const url = new URL(value);
 		return url.protocol === "http:" || url.protocol === "https:";
+	} catch {
+		return false;
+	}
+}
+
+function isStoredBaseUrlOverride(value: unknown): value is string {
+	if (typeof value !== "string") return false;
+	try {
+		validateBaseUrlOverride(value);
+		return true;
 	} catch {
 		return false;
 	}
