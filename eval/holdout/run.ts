@@ -137,7 +137,6 @@ export function renderHoldoutEvaluation(evaluation: HoldoutEvaluation): string {
 	lines.push("- 按预期拒绝的规范仍保留在数据集中，用来公开当前产品边界，而不是从分母中删除。");
 	lines.push("- 该结果衡量规范泛化能力，不衡量模型生成计划的质量，也不代表第三方服务的缺陷检出率。");
 	lines.push("- 缺陷检出率需要带可信 ground truth 的独立实现或缺陷注入；公开服务 smoke test 不能替代它。");
-	lines.push("");
 	return `${lines.join("\n")}\n`;
 }
 
