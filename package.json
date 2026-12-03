@@ -20,6 +20,7 @@
     "cli": "node src/cli.ts",
     "demo": "node src/demo-api-cli.ts",
     "benchmark": "node src/benchmark.ts",
+    "eval:external": "node eval/external/run.ts",
     "eval:model": "node eval/model-eval.ts",
     "eval:mock": "node eval/model-eval.ts --mock"
   },

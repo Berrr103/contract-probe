@@ -1,0 +1,13 @@
+{
+  "name": "Swagger 官方 Petstore",
+  "repository": "https://github.com/swagger-api/swagger-petstore",
+  "specSource": "https://petstore3.swagger.io/api/v3/openapi.json",
+  "specVersion": "1.0.27",
+  "spec": "compat/specs/petstore3.json",
+  "baseUrl": "https://petstore3.swagger.io/api/v3",
+  "expectedOperations": 19,
+  "plans": [
+    "eval/external/plans/login-sample-user.json",
+    "eval/external/plans/logout-sample-user.json"
+  ]
+}

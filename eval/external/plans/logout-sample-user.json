@@ -1,0 +1,4 @@
+{
+  "name": "退出 Petstore 示例用户会话",
+  "steps": [{"id":"logout","method":"GET","path":"/user/logout","assertions":[{"kind":"status","expected":200}]}]
+}

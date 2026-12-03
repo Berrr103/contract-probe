@@ -97,6 +97,8 @@ docker compose cp probe:/reports/report.html ./report.html
 
 规范兼容性（`npm run compat`，见 [COMPATIBILITY.md](./COMPATIBILITY.md)）：仓库自带的 Demo 与一份 FastAPI 0.136.3 真实生成的规范，11/11 与 8/8 个操作全部可执行，并且都能合成出通过校验的最小计划；9 个 OpenAPI 特性夹具（远程 `$ref`、3.1 联合类型、自引用 schema、mutualTLS、webhooks 等）全部符合各自声明的期望。`compat/specs/` 还收录了 Petstore 真实规范，并记录了其相对 `servers.url` 与当前严格 URL 策略的兼容性边界。
 
+第三方服务 smoke test（`npm run eval:external`，见 [EXTERNAL-EVALUATION.md](./EXTERNAL-EVALUATION.md)）：对 Swagger 官方开源 Petstore 的公开运行实例发送只读 GET 请求；运行器核对固定规范快照与线上操作集合，再执行文档示例用户的登录/退出。上游来源、规范版本、快照哈希和本次运行结果写入独立报告。它验证真实第三方服务上的规范兼容与请求执行，不与自建 Demo 的缺陷检出率混算；运行说明见 [eval/external/README.md](./eval/external/README.md)。
+
 ## 一次运行发生什么
 
 ```text
@@ -157,6 +159,7 @@ npm run verify       # 核心类型检查 + 全部测试（Pi 宿主包由 npm c
 npm run check        # 含扩展的完整类型检查，需要 Pi 宿主包
 npm run benchmark    # 12 个预埋缺陷的确定性内核基准
 npm run compat       # 解析器/校验器对一组规范的覆盖率与跳过原因
+npm run eval:external # 对 Swagger 官方 Petstore 公开服务运行只读 smoke test（需联网）
 npm run eval:model   # 模型评测，需要 DEEPSEEK_API_KEY
 npm run eval:mock    # 用示例计划检查评测流程，不调用模型
 ```

@@ -1,0 +1,4 @@
+{
+  "name": "使用 Petstore 文档示例账号登录",
+  "steps": [{"id":"login","method":"GET","path":"/user/login?username=user1&password=password1","assertions":[{"kind":"status","expected":200}]}]
+}
