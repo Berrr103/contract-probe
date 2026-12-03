@@ -204,6 +204,31 @@ test("executeSinglePlan 在计划不匹配规范时抛出可读错误", async (c
 	);
 });
 
+test("只读工作流在发送写请求前拒绝计划", async (context) => {
+	let requests = 0;
+	const server = createServer((_request, response) => {
+		requests += 1;
+		response.end("{}");
+	});
+	await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+	context.after(() => closeServer(server));
+	const address = server.address();
+	if (address === null || typeof address === "string") throw new Error("测试服务器没有 TCP 地址");
+
+	const result = await runWorkflow({
+		specPath: SPEC,
+		goal: "只读检测退款",
+		baseUrl: `http://127.0.0.1:${address.port}`,
+		planner: async () => refundPlan(),
+		readOnly: true,
+		maxAttempts: 1,
+	});
+
+	assert.equal(result.outcome, "inconclusive");
+	assert.equal(result.state.runs.length, 0);
+	assert.equal(requests, 0);
+});
+
 async function startDemoApi(defects = new Set<DemoDefect>()): Promise<{ baseUrl: string; server: Server }> {
 	const server = createDemoApiServer({ defects });
 	await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));

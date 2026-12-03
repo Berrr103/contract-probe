@@ -2,6 +2,7 @@ import { executePlan } from "./executor.ts";
 import { getSensitiveRequestNames, loadOpenApi } from "./openapi-parser.ts";
 import type { OpenApiSummary } from "./openapi-parser.ts";
 import { parseTestPlan } from "./plan-loader.ts";
+import { assertReadOnlyPlan } from "./plan-safety.ts";
 import { validatePlanAgainstOpenApi } from "./plan-validator.ts";
 import type { PlanRun, StepBodyFormat, TestPlan } from "./types.ts";
 import {
@@ -67,6 +68,8 @@ export type RunWorkflowOptions = {
 	maxAttempts?: number;
 	onEvent?: (event: WorkflowEvent) => void;
 	signal?: AbortSignal;
+	/** Reject POST/PUT/PATCH/DELETE before any HTTP request is sent. */
+	readOnly?: boolean;
 };
 
 export type WorkflowOutcome =
@@ -137,6 +140,7 @@ export type ExecuteSinglePlanOptions = {
 	baseUrl: string;
 	timeoutMs?: number;
 	signal?: AbortSignal;
+	readOnly?: boolean;
 };
 
 /**
@@ -149,6 +153,7 @@ export async function executeSinglePlan(
 	options: ExecuteSinglePlanOptions,
 ): Promise<PlanRun> {
 	const prepared = preparePlan(plan, api);
+	if (options.readOnly) assertReadOnlyPlan(plan);
 	return executePrepared(plan, prepared, options);
 }
 
@@ -190,6 +195,7 @@ export async function runWorkflow(options: RunWorkflowOptions): Promise<Workflow
 				...(rejection === undefined ? {} : { rejection }),
 			}));
 			prepared = preparePlan(plan, inspected, state.runs);
+			if (options.readOnly) assertReadOnlyPlan(plan);
 		} catch (error) {
 			rejection = errorMessage(error);
 			options.onEvent?.({ kind: "plan_rejected", attempt, reason: rejection });

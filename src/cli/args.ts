@@ -5,11 +5,12 @@
  * run the whole suite against `servers[0].url` and look like a passing test.
  */
 
-export type Command = "help" | "inspect" | "run" | "test";
+export type Command = "help" | "inspect" | "preview" | "run" | "test";
 
 export type ParsedArgs =
 	| { command: "help" }
 	| { command: "inspect"; spec: string; quiet: boolean }
+	| { command: "preview"; spec: string; plan: string; baseUrl?: string; quiet: boolean }
 	| {
 			command: "run";
 			spec: string;
@@ -19,6 +20,7 @@ export type ParsedArgs =
 			jsonOut?: string;
 			htmlOut?: string;
 			quiet: boolean;
+			readOnly: boolean;
 	  }
 	| {
 			command: "test";
@@ -35,6 +37,7 @@ export type ParsedArgs =
 			jsonOut?: string;
 			htmlOut?: string;
 			quiet: boolean;
+			readOnly: boolean;
 	  };
 
 export class UsageError extends Error {}
@@ -56,7 +59,8 @@ export const EXIT = {
 const ALLOWED: Record<Command, readonly string[]> = {
 	help: [],
 	inspect: ["spec", "quiet"],
-	run: ["spec", "plan", "base-url", "timeout", "json", "html", "quiet"],
+	preview: ["spec", "plan", "base-url", "quiet"],
+	run: ["spec", "plan", "base-url", "timeout", "json", "html", "quiet", "read-only"],
 	test: [
 		"spec",
 		"goal",
@@ -70,11 +74,12 @@ const ALLOWED: Record<Command, readonly string[]> = {
 		"json",
 		"html",
 		"quiet",
+		"read-only",
 	],
 };
 
 /** Boolean flags that take no value. */
-const SWITCHES = new Set(["quiet"]);
+const SWITCHES = new Set(["quiet", "read-only"]);
 
 export function parseArgv(argv: readonly string[], env: Record<string, string | undefined> = process.env): ParsedArgs {
 	const [first, ...rest] = argv;
@@ -82,13 +87,14 @@ export function parseArgv(argv: readonly string[], env: Record<string, string | 
 		return { command: "help" };
 	}
 	if (first.startsWith("-")) throw new UsageError(`未知选项：${first}`);
-	if (first !== "inspect" && first !== "run" && first !== "test") {
+	if (first !== "inspect" && first !== "preview" && first !== "run" && first !== "test") {
 		throw new UsageError(`未知命令：${first}`);
 	}
 
 	const flags = readFlags(rest, first);
 	const spec = requireString(flags, "spec", first);
 	const quiet = flags.has("quiet");
+	const readOnly = flags.has("read-only");
 	const baseUrl = flags.get("base-url");
 	const timeoutMs = positiveNumber(flags, "timeout");
 	const jsonOut = flags.get("json");
@@ -105,8 +111,17 @@ export function parseArgv(argv: readonly string[], env: Record<string, string | 
 	if (first === "inspect") {
 		return { command: "inspect", spec, quiet };
 	}
+	if (first === "preview") {
+		return {
+			command: "preview",
+			spec,
+			plan: requireString(flags, "plan", "preview"),
+			...(baseUrl === undefined ? {} : { baseUrl }),
+			quiet,
+		};
+	}
 	if (first === "run") {
-		return { command: "run", plan: requireString(flags, "plan", "run"), ...common };
+		return { command: "run", plan: requireString(flags, "plan", "run"), readOnly, ...common };
 	}
 
 	const plan = flags.get("plan");
@@ -127,6 +142,7 @@ export function parseArgv(argv: readonly string[], env: Record<string, string | 
 		...(apiKey === undefined ? {} : { apiKey }),
 		...(modelBaseUrl === undefined ? {} : { modelBaseUrl }),
 		...(maxAttempts === undefined ? {} : { maxAttempts }),
+		readOnly,
 		...common,
 	};
 }

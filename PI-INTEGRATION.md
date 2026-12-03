@@ -45,6 +45,8 @@ appendEntry("api-flow-report") → TUI 自定义 renderer
 
 `execute_api_test` 是唯一的真实 HTTP 副作用边界。计划必须先通过结构校验、OpenAPI 交叉校验和修订约束；失败断言不能在下一轮被模型删除或放宽。`submit_api_diagnosis` 只接受与最新运行一致的结论，并以 `terminate: true` 结束本轮 Agent 流程。
 
+写计划（POST、PUT、PATCH、DELETE）通过全部静态校验后，会先显示不含 Header/Body 的计划摘要、目标地址和写请求数量，并调用 Pi 的确认对话框；用户取消时不会发出请求。无 UI 的运行模式默认拒绝写计划。使用 `/api-test --read-only <目标>` 可强制只读，写方法在 HTTP 前直接被拒绝。
+
 每次 `execute_api_test` 都创建隔离的 Cookie jar：响应的 `Set-Cookie` 会按 Domain、Path、Secure 和过期时间规则应用到后续步骤，但不会跨测试轮次保存。报告中的 Cookie header 会脱敏；显式计划 Cookie 中同名键优先于 jar 值。
 
 ## 安装方式

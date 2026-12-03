@@ -23,6 +23,7 @@ import {
 import type { ApiFlowReportData, ApiFlowState } from "./workflow-state.ts";
 import { getSensitiveRequestNames, loadOpenApi } from "./openapi-parser.ts";
 import { parseTestPlan } from "./plan-loader.ts";
+import { assertReadOnlyPlan, planHasWrites, renderPlanPreview } from "./plan-safety.ts";
 import { validatePlanAgainstOpenApi } from "./plan-validator.ts";
 
 const OPENAPI_CANDIDATES = [
@@ -54,9 +55,10 @@ export default function apiFlowExtension(pi: ExtensionAPI): void {
 	pi.registerCommand("api-test", {
 		description: "根据当前项目的 OpenAPI 执行一次有状态接口测试",
 		handler: async (args, ctx) => {
-			const goal = args.trim();
+			const parsed = parseCommandArgs(args);
+			const goal = parsed.goal;
 			if (!goal) {
-				ctx.ui.notify("用法：/api-test <测试目标>", "warning");
+				ctx.ui.notify("用法：/api-test [--read-only] <测试目标>", "warning");
 				return;
 			}
 			if (!ctx.isIdle()) {
@@ -70,8 +72,8 @@ export default function apiFlowExtension(pi: ExtensionAPI): void {
 				return;
 			}
 
-			persist(createApiFlowState(goal, specPath));
-			pi.sendUserMessage(buildWorkflowPrompt(goal, specPath));
+			persist(createApiFlowState(goal, specPath, parsed.readOnly));
+			pi.sendUserMessage(buildWorkflowPrompt(goal, specPath, parsed.readOnly));
 		},
 	});
 
@@ -105,7 +107,7 @@ export default function apiFlowExtension(pi: ExtensionAPI): void {
 		parameters: TestPlanSchema,
 		executionMode: "sequential",
 		annotations: { destructiveHint: true, openWorldHint: true },
-		async execute(_toolCallId, params, signal) {
+		async execute(_toolCallId, params, signal, _onUpdate, ctx) {
 			const active = requireState();
 			if (!active.api) throw new Error("必须先调用 inspect_api_spec");
 			if (active.diagnosis) throw new Error("本次 API 测试已经提交最终诊断");
@@ -121,6 +123,18 @@ export default function apiFlowExtension(pi: ExtensionAPI): void {
 			const bodies = validatePlanAgainstOpenApi(plan, active.api);
 			// Checked before sending requests so a plan that would be rejected costs no HTTP side effects.
 			validateRevision(active.runs, plan);
+			if (active.readOnly) {
+				assertReadOnlyPlan(plan);
+			} else if (planHasWrites(plan)) {
+				if (!ctx.hasUI) {
+					throw new Error("计划包含写请求，但当前模式无法确认；请在交互模式运行，或使用 /api-test --read-only");
+				}
+				const confirmed = await ctx.ui.confirm(
+					"ContractProbe 将发送写请求",
+					`${renderPlanPreview(plan)}\n\n目标：${baseUrl}\n写操作不会自动回滚，是否继续？`,
+				);
+				if (!confirmed) throw new Error("用户取消了包含写请求的测试计划；未发送任何请求");
+			}
 			const sensitiveNames = getSensitiveRequestNames(active.api);
 			const run = await executePlan(plan, {
 				baseUrl,
@@ -188,10 +202,22 @@ async function findOpenApi(cwd: string): Promise<string | undefined> {
 	return undefined;
 }
 
-function buildWorkflowPrompt(goal: string, specPath: string): string {
+function parseCommandArgs(args: string): { goal: string; readOnly: boolean } {
+	const trimmed = args.trim();
+	if (trimmed === "--read-only") return { goal: "", readOnly: true };
+	if (trimmed.startsWith("--read-only ")) {
+		return { goal: trimmed.slice("--read-only ".length).trim(), readOnly: true };
+	}
+	return { goal: trimmed, readOnly: false };
+}
+
+function buildWorkflowPrompt(goal: string, specPath: string, readOnly: boolean): string {
 	return [
 		`使用 ContractProbe 测试目标：${goal}`,
 		`OpenAPI 文件：${specPath}`,
+		readOnly
+			? "当前为只读模式：计划只能包含 GET；任何写请求都会在发送前被程序拒绝。"
+			: "包含 POST、PUT、PATCH 或 DELETE 的计划会在执行前向用户展示摘要并要求确认。",
 		"必须按以下顺序完成，不要改用 bash、curl 或普通读取工具绕过流程：",
 		"1. 调用 inspect_api_spec 获取接口事实。只能使用 endpoints 里的接口；skipped 里的接口不可执行，不要为它们编造计划。",
 		"2. 设计最短的有状态测试计划，调用 execute_api_test。JSON Path 只支持 $、$.field、$.field.nested 和数组下标 $.items[0].id。",

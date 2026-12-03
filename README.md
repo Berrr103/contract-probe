@@ -144,6 +144,19 @@ CLI 把这三步压成一个进程内的循环：读规范 → 让 planner 出�
 - 最多一次计划修订，且不得丢弃或放宽已失败的断言，第二次计划必须与第一次不同；
 - 密码、Token、Authorization、Cookie 脱敏。
 
+## 执行安全
+
+- Pi 中的写计划会在执行前展示目标地址、步骤和写请求数量，必须由用户确认；取消后不会发送请求；
+- `/api-test --read-only <目标>` 强制只读，POST、PUT、PATCH、DELETE 会在 HTTP 前被拒绝；
+- CLI 可用 `preview` 做纯静态预览，用 `--read-only` 建立同样的只读边界；
+- 非交互 Pi 模式无法取得确认，因此默认拒绝写请求；
+- 写操作不会自动回滚，应该只指向隔离测试环境。
+
+```powershell
+node src/cli.ts preview --spec demo/openapi.json --plan examples/excessive-refund.json
+node src/cli.ts run --spec demo/openapi.json --plan examples/excessive-refund.json --read-only
+```
+
 不包含安全扫描、压力测试、自动修复、多 Agent 协作或"自动发现所有业务缺陷"。远程 `$ref`、`HEAD`/`OPTIONS`/`TRACE` 和其它媒体类型（如 XML）会进入跳过清单。
 
 ## 诊断规则
@@ -168,6 +181,19 @@ npm run eval:mock    # 用示例计划检查评测流程，不调用模型
 
 CI 跑 `check:core`、完整类型检查、lint、测试与覆盖率、基准、兼容性剖面、评测管线和 CLI 端到端（真实进程、真实退出码），另有 Windows job、Docker 镜像构建和 composite Action smoke test；并在提交进去的报告文件被改写时失败，防止仓库里的数字过期。`check:core` 不需要 Pi 宿主包，所以核心永远是可验证的；`check` 是尽力而为，因为宿主包不随项目发布。
 
+覆盖率不是只展示数字：CI 要求整体行覆盖率至少 85%、分支覆盖率至少 75%、函数覆盖率至少 85%。
+
+## 与常见工具的区别
+
+| 工具 | 主要输入 | 有状态业务流程 | LLM 参与 | 判定方式 | ContractProbe 的差异 |
+|---|---|---|---|---|---|
+| Postman / Newman | 人工维护 Collection | 支持，但流程主要由人编写 | 否 | 脚本断言 | ContractProbe 从目标和 OpenAPI 生成受约束计划，并保留确定性判定 |
+| Schemathesis | OpenAPI + 属性生成 | 以单接口/状态机生成测试为主 | 否 | 属性与 schema | ContractProbe 聚焦规范明确描述的跨步骤业务约束和会话内诊断 |
+| Dredd | API 描述文档 | 以文档示例和单次事务为主 | 否 | 实现与描述比对 | ContractProbe 支持变量、Cookie 和多步骤副作用链路 |
+| ContractProbe | 自然语言目标 + OpenAPI | 原生支持 | 只负责规划 | 程序化断言内核 | 不替代上述平台；用于快速形成可审计的有状态契约测试 |
+
+演示视频可按 [DEMO.md](./DEMO.md) 的 90 秒脚本录制，脚本同时也是发布前的人工验收流程。
+
 ## 文档
 
-代码入口是 [src/extension.ts](./src/extension.ts)（Pi 产品入口）和 [src/cli.ts](./src/cli.ts)（自动化入口），共用内核在 [src/workflow.ts](./src/workflow.ts)。设计边界见 [ARCHITECTURE.md](./ARCHITECTURE.md)，Pi 接入细节见 [PI-INTEGRATION.md](./PI-INTEGRATION.md)，产品范围见 [PRD.md](./PRD.md)，评测口径见 [EVALUATION.md](./EVALUATION.md)，规范兼容性见 [COMPATIBILITY.md](./COMPATIBILITY.md)，逐段读代码见 [READING-GUIDE.md](./READING-GUIDE.md)，变更记录见 [CHANGELOG.md](./CHANGELOG.md)。
+代码入口是 [src/extension.ts](./src/extension.ts)（Pi 产品入口）和 [src/cli.ts](./src/cli.ts)（自动化入口），共用内核在 [src/workflow.ts](./src/workflow.ts)。设计边界见 [ARCHITECTURE.md](./ARCHITECTURE.md)，Pi 接入细节见 [PI-INTEGRATION.md](./PI-INTEGRATION.md)，产品范围见 [PRD.md](./PRD.md)，演示脚本见 [DEMO.md](./DEMO.md)，评测口径见 [EVALUATION.md](./EVALUATION.md)，规范兼容性见 [COMPATIBILITY.md](./COMPATIBILITY.md)，逐段读代码见 [READING-GUIDE.md](./READING-GUIDE.md)，变更记录见 [CHANGELOG.md](./CHANGELOG.md)。

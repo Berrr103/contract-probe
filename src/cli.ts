@@ -7,13 +7,14 @@ import type { ParsedArgs } from "./cli/args.ts";
 import { loadOpenApi } from "./openapi-parser.ts";
 import type { OpenApiSummary } from "./openapi-parser.ts";
 import { loadTestPlan } from "./plan-loader.ts";
+import { renderPlanPreview } from "./plan-safety.ts";
 import { createModelPlanner } from "./planner/prompt.ts";
 import { renderHtmlReport } from "./report-html.ts";
 import type { ProbeOutcomeKind, ProbeReport } from "./report-html.ts";
 import { outcomeTitle, renderTextReport } from "./report-text.ts";
 import { potentialSideEffectWarning } from "./workflow-state.ts";
 import type { PlanRun } from "./types.ts";
-import { executeSinglePlan, runWorkflow } from "./workflow.ts";
+import { executeSinglePlan, preparePlan, runWorkflow } from "./workflow.ts";
 import type { WorkflowEvent } from "./workflow.ts";
 import { needsFieldAssertions } from "./workflow-state.ts";
 
@@ -36,11 +37,26 @@ async function main(argv: readonly string[]): Promise<number> {
 			return EXIT.passed;
 		case "inspect":
 			return inspect(args);
+		case "preview":
+			return preview(args);
 		case "run":
 			return run(args);
 		case "test":
 			return test(args);
 	}
+}
+
+async function preview(args: Extract<ParsedArgs, { command: "preview" }>): Promise<number> {
+	const api = await loadOpenApi(args.spec);
+	const baseUrl = args.baseUrl ?? api.baseUrl;
+	if (baseUrl === undefined) {
+		throw new UsageError("OpenAPI 没有 servers[0].url，请用 --base-url 指定被测服务地址");
+	}
+	const effectiveApi: OpenApiSummary = api.baseUrl === baseUrl ? api : { ...api, baseUrl };
+	const plan = await loadTestPlan(args.plan);
+	preparePlan(plan, effectiveApi);
+	if (!args.quiet) process.stdout.write(`${renderPlanPreview(plan)}\n目标：${baseUrl}\n校验：通过（未发送请求）\n`);
+	return EXIT.passed;
 }
 
 async function inspect(args: Extract<ParsedArgs, { command: "inspect" }>): Promise<number> {
@@ -63,6 +79,7 @@ async function run(args: Extract<ParsedArgs, { command: "run" }>): Promise<numbe
 	try {
 		const executed = await executeSinglePlan(plan, effectiveApi, {
 			baseUrl,
+			...(args.readOnly ? { readOnly: true } : {}),
 			...(args.timeoutMs === undefined ? {} : { timeoutMs: args.timeoutMs }),
 		});
 		runs = [executed];
@@ -108,6 +125,7 @@ async function test(args: Extract<ParsedArgs, { command: "test" }>): Promise<num
 		...(args.baseUrl === undefined ? {} : { baseUrl: args.baseUrl }),
 		...(args.timeoutMs === undefined ? {} : { timeoutMs: args.timeoutMs }),
 		...(args.maxAttempts === undefined ? {} : { maxAttempts: args.maxAttempts }),
+		...(args.readOnly ? { readOnly: true } : {}),
 		...(args.quiet ? {} : { onEvent: reportEvent }),
 	});
 
@@ -234,6 +252,7 @@ const USAGE = `ContractProbe — 用 OpenAPI 验证有状态业务流程，模�
 
 用法：
   contract-probe inspect --spec <openapi.json>
+	contract-probe preview --spec <openapi.json> --plan <plan.json> [--base-url <url>]
   contract-probe run     --spec <openapi.json> --plan <plan.json> [options]
   contract-probe test    --spec <openapi.json> --goal <目标> [options]
 
@@ -243,6 +262,7 @@ const USAGE = `ContractProbe — 用 OpenAPI 验证有状态业务流程，模�
   --json <file>          写出机器可读的结果
   --html <file>          写出单文件 HTML 报告
   --quiet                不输出过程信息与文本报告
+	--read-only            拒绝 POST/PUT/PATCH/DELETE，且在发送请求前失败
 
 test 额外选项：
   --plan <file>          用录好的计划代替模型调用（离线复现）

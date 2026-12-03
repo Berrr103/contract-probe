@@ -13,7 +13,7 @@ import type {
 import { API_FLOW_STATE_ENTRY } from "../src/workflow-state.ts";
 
 type CommandHandler = (args: string, ctx: ExtensionCommandContext) => Promise<void>;
-type ToolRunner = { execute: (toolCallId: string, params: unknown) => Promise<unknown> };
+type ToolRunner = { execute: (...args: unknown[]) => Promise<unknown> };
 
 // src/extension.ts renders its status line through @earendil-works/pi-tui, a host package that a plain
 // `npm ci` does not install. When it is absent these host-integration tests are skipped instead of
@@ -127,4 +127,59 @@ test("提交最终诊断后 execute_api_test 不再发送真实请求", { skip: 
 
 	await assert.rejects(() => execute.execute("late", plan), /已经提交最终诊断/);
 	assert.equal(requests, 1);
+});
+
+test("写计划必须确认，取消确认时不发送请求", { skip: skipHost }, async () => {
+	const commands = new Map<string, CommandHandler>();
+	const tools = new Map<string, ToolRunner>();
+	const api = {
+		on: () => () => undefined,
+		registerCommand: (name: string, options: { handler: CommandHandler }) => commands.set(name, options.handler),
+		registerTool: (tool: { name: string }) => tools.set(tool.name, tool as unknown as ToolRunner),
+		registerEntryRenderer: () => undefined,
+		appendEntry: () => undefined,
+		sendUserMessage: () => undefined,
+	} as unknown as ExtensionAPI;
+	registerExtension(api);
+
+	const command = commands.get("api-test");
+	const inspect = tools.get("inspect_api_spec");
+	const execute = tools.get("execute_api_test");
+	assert.ok(command && inspect && execute);
+	await command("注册用户", {
+		cwd: path.resolve("."),
+		isIdle: () => true,
+		ui: { notify: () => undefined },
+	} as unknown as ExtensionCommandContext);
+	await inspect.execute("inspect", {});
+
+	let confirms = 0;
+	const plan = {
+		name: "注册用户",
+		steps: [{
+			id: "register",
+			method: "POST",
+			path: "/users",
+			body: { email: "preview@example.com", password: "secret" },
+			assertions: [
+				{ kind: "status", expected: 201 },
+				{ kind: "field_exists", path: "$.id" },
+			],
+		}],
+	};
+	await assert.rejects(
+		() => execute.execute("execute", plan, undefined, undefined, {
+			hasUI: true,
+			ui: {
+				confirm: async (_title: string, message: string) => {
+					confirms += 1;
+					assert.match(message, /\[写\] POST \/users/);
+					assert.doesNotMatch(message, /secret/);
+					return false;
+				},
+			},
+		}),
+		/用户取消.*未发送任何请求/,
+	);
+	assert.equal(confirms, 1);
 });

@@ -18,6 +18,8 @@ export type ApiFlowState = {
 	version: 4;
 	goal: string;
 	specPath: string;
+	/** When true, mutating HTTP methods are rejected before execution. */
+	readOnly?: boolean;
 	api?: OpenApiSummary;
 	runs: PlanRun[];
 	diagnosis?: ApiFlowDiagnosis;
@@ -33,8 +35,8 @@ export type ApiFlowReportData = {
 };
 
 /** Create the state for one `/api-test` workflow. */
-export function createApiFlowState(goal: string, specPath: string): ApiFlowState {
-	return { version: 4, goal, specPath, runs: [] };
+export function createApiFlowState(goal: string, specPath: string, readOnly = false): ApiFlowState {
+	return { version: 4, goal, specPath, ...(readOnly ? { readOnly: true } : {}), runs: [] };
 }
 
 /**
@@ -161,6 +163,7 @@ function parseStoredState(value: unknown): ApiFlowState | undefined {
 	if (object.version !== 4 || typeof object.goal !== "string" || typeof object.specPath !== "string") {
 		return undefined;
 	}
+	if (object.readOnly !== undefined && typeof object.readOnly !== "boolean") return undefined;
 	if (!Array.isArray(object.runs) || object.runs.length > MAX_EXECUTIONS || !object.runs.every(isStoredRun)) {
 		return undefined;
 	}

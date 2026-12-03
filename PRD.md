@@ -59,6 +59,8 @@ ContractProbe 是 Pi Coding Agent 的 OpenAPI 业务流程测试扩展。它让�
 - 对状态码和响应字段运行断言；
 - 首个失败步骤后停止；
 - 请求和响应记录脱敏。
+- 写计划执行前展示步骤摘要、目标地址并要求用户确认；
+- 支持只读模式，在 HTTP 前拒绝 POST、PUT、PATCH、DELETE。
 
 ### 4.4 失败复核限制
 
@@ -87,6 +89,7 @@ ContractProbe 是 Pi Coding Agent 的 OpenAPI 业务流程测试扩展。它让�
 7. 最终诊断与最新执行结果一致，并持久化到活动 Session 分支。
 8. Demo 的 12 类预埋缺陷能被确定性执行器识别，对应正常实现不误报。
 9. `npm run verify` 与 `npm run check` 通过。
+10. 用户取消写计划确认或启用只读模式时，不发送任何 HTTP 请求。
 
 ## 7. 后续可选方向
 
@@ -95,7 +98,6 @@ ContractProbe 是 Pi Coding Agent 的 OpenAPI 业务流程测试扩展。它让�
 - `/api-test --spec <path> --base-url <url>` 参数；
 - YAML OpenAPI；
 - 更复杂的 JSON Path（通配符、过滤表达式等）；
-- 只读模式或请求级确认；
 - 扩展内多次运行的稳定性与 Token 成本统计（当前模型评测只统计单轮规划）。
 
 这些不是当前版本承诺。

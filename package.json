@@ -29,6 +29,7 @@
     "COMPATIBILITY.md",
     "EVALUATION.md",
     "EXTERNAL-EVALUATION.md",
+    "DEMO.md",
     "PI-INTEGRATION.md",
     "PRD.md",
     "READING-GUIDE.md"
@@ -45,7 +46,7 @@
     "check": "tsc --noEmit -p tsconfig.json",
     "check:core": "tsc --noEmit -p tsconfig.core.json",
     "test": "node --test test/*.test.ts",
-    "test:coverage": "node --experimental-test-coverage --test test/*.test.ts",
+    "test:coverage": "node --experimental-test-coverage --test-coverage-lines=85 --test-coverage-branches=75 --test-coverage-functions=85 --test test/*.test.ts",
     "lint": "biome lint .",
     "verify": "npm run check:core && npm run lint && npm test",
     "compat": "node compat/run.ts",

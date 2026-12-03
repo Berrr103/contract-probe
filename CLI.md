@@ -8,7 +8,7 @@ node src/cli.ts --help
 
 CLI 和 Pi 扩展是同一个内核的两个前端：同样的解析器、同样的校验器、同样的执行器、同样的重试状态机。区别只有一处——**结论从哪来**。扩展里由模型提交诊断，程序只校验该诊断与最新执行是否一致；CLI 里结论直接由确定性执行结果推导，模型只能影响计划本身。这也是为什么 `run` 子命令不需要 API Key 也能跑。
 
-## 三种用法
+## 四种用法
 
 ### 1. 只看规范能被理解成什么
 
@@ -18,7 +18,17 @@ node src/cli.ts inspect --spec demo/openapi.json
 
 输出与模型在 `inspect_api_spec` 里看到的事实完全一致：接口、参数、请求体编码、安全方案，以及一份 `skipped` 清单（无法执行的接口和原因）。`skipped` 不是错误日志，它是这个项目对自己能力边界的声明。
 
-### 2. 跑一份手写或录好的计划（零配置、零依赖）
+### 2. 预览并静态校验计划（不发请求）
+
+```bash
+node src/cli.ts preview \
+  --spec demo/openapi.json \
+  --plan examples/excessive-refund.json
+```
+
+输出每个步骤的读写标记、目标地址和静态校验结果，不展示 Header 或 Body 中的凭据。这个命令只读取本地文件，不发送 HTTP 请求。
+
+### 3. 跑一份手写或录好的计划（零配置、零依赖）
 
 ```bash
 node src/cli.ts run \
@@ -29,9 +39,15 @@ node src/cli.ts run \
 
 这条路径不调用模型。计划先按 OpenAPI 交叉校验（路径、方法、认证、必填项、请求体、状态码、断言路径与类型、变量来源），校验失败就**不会发出任何请求**，所以写错计划不会在被测服务上留下数据。
 
+如果只允许 GET，在命令末尾加 `--read-only`。计划只要包含 POST、PUT、PATCH 或 DELETE，就会在第一条请求发出之前失败：
+
+```bash
+node src/cli.ts run --spec demo/openapi.json --plan examples/excessive-refund.json --read-only
+```
+
 适合两种场景：把模型生成的计划固化成回归用例；在 CI 里验证一个已知缺陷是否被修复。
 
-### 3. 让模型写计划，程序下结论
+### 4. 让模型写计划，程序下结论
 
 ```bash
 export CONTRACT_PROBE_API_KEY=sk-...   # PowerShell: $env:CONTRACT_PROBE_API_KEY = "sk-..."
@@ -51,6 +67,7 @@ node src/cli.ts test \
 | `--model-base-url` / `CONTRACT_PROBE_MODEL_BASE_URL` | `https://api.deepseek.com` | 换成 `https://api.openai.com/v1`、本地 vLLM 等 |
 | `--max-attempts` | `3` | 最多生成几次计划（含被静态拒绝的） |
 | `--base-url` | 规范的 `servers[0].url` | 指向被测环境，例如预发地址 |
+| `--read-only` | 关闭 | 拒绝所有写方法，且保证在 HTTP 前完成检查 |
 
 模型看不到缺陷名，也看不到任何 ground truth，只拿到规范事实和上一次的执行结果。
 
@@ -100,3 +117,5 @@ docker compose cp probe:/reports/report.html ./report.html
 **结论的归因规则是确定的，也是有限的。** CLI 把"确定性断言失败"直接记为接口缺陷。如果计划本身写错了（比如规范说要返回 409，计划断言成 200），这就会是一次误报。这个风险不是 CLI 引入的，而是任何"人写测试"的固有风险；区别在于扩展把这段判断交给了模型，并禁止第二条计划放宽已失败的断言，而 CLI 选择不猜。
 
 其余边界与扩展完全一致，见 [README.md](./README.md) 的支持范围：OpenAPI 3.x JSON 子集、本地 `$ref`、不允许远程 `$ref`、二进制响应只能断言状态码、一次工作流最多两次执行。
+
+Pi 主入口对写计划采取交互式确认：执行前显示目标地址、步骤和写请求数量；用户取消时不发送请求。没有交互 UI 的 Pi 模式默认拒绝写计划。CLI 面向脚本和 CI，不弹交互框；请先用 `preview` 审核计划，或用 `--read-only` 建立强制只读边界。

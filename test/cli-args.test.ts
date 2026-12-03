@@ -42,8 +42,25 @@ test("run 解析出计划、覆盖地址和两个输出路径", () => {
 			jsonOut: "out/result.json",
 			htmlOut: "out/report.html",
 			quiet: false,
+			readOnly: false,
 		},
 	);
+});
+
+test("preview 只校验计划，run 和 test 支持只读开关", () => {
+	assert.deepEqual(parseArgv(["preview", "--spec", "api.json", "--plan", "plan.json"]), {
+		command: "preview",
+		spec: "api.json",
+		plan: "plan.json",
+		quiet: false,
+	});
+	const run = parseArgv(["run", "--spec", "api.json", "--plan", "plan.json", "--read-only"]);
+	assert.equal(run.command === "run" ? run.readOnly : false, true);
+	const modeled = parseArgv(
+		["test", "--spec", "api.json", "--goal", "只读检查", "--model", "m", "--read-only"],
+		{ CONTRACT_PROBE_API_KEY: "secret" },
+	);
+	assert.equal(modeled.command === "test" ? modeled.readOnly : false, true);
 });
 
 test("test 支持离线计划，也支持模型加密钥", () => {
