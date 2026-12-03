@@ -1,4 +1,6 @@
 node_modules/
+report.html
+contract-probe-report/
 __pycache__/
 *.pyc
 .idea/
