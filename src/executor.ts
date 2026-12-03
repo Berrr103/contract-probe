@@ -462,6 +462,7 @@ function defaultCookiePath(pathname: string): string {
 	return slash <= 0 ? "/" : pathname.slice(0, slash);
 }
 
-function splitSetCookie(value: string): string[] {
-	return value.split(/,(?=\\s*[^;,=]+\\s*=)/);
+/** Split a combined `Set-Cookie` header when `Headers.getSetCookie` is unavailable. */
+export function splitSetCookie(value: string): string[] {
+	return value.split(/,(?=\s*[^;,=]+\s*=)/);
 }

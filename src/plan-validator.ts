@@ -74,7 +74,7 @@ function rejectShellStyleVariables(step: TestStep): void {
 
 function collectStrings(value: JsonValue | undefined, where: string, out: [string, string][]): void {
 	if (typeof value === "string") out.push([where, value]);
-	else if (Array.isArray(value)) value.forEach((item, index) => collectStrings(item, `${where}[${index}]`, out));
+	else if (Array.isArray(value)) value.forEach((item, index) => { collectStrings(item, `${where}[${index}]`, out); });
 	else if (value !== null && typeof value === "object") {
 		for (const [key, item] of Object.entries(value)) collectStrings(item, `${where}.${key}`, out);
 	}
@@ -349,7 +349,7 @@ function validateAgainstSchema(value: JsonValue, schema: JsonValue, label: strin
 
 	const items = schema.items;
 	if (Array.isArray(value) && items !== undefined) {
-		value.forEach((item, index) => validateAgainstSchema(item, items, `${label}[${index}]`));
+		value.forEach((item, index) => { validateAgainstSchema(item, items, `${label}[${index}]`); });
 	}
 }
 

@@ -2,7 +2,7 @@
 
 给"想读懂这份 AI 生成的代码"的人用。顺序按依赖方向排，不按目录字母排：先看数据长什么样，再看无依赖的确定性内核，再看向上组装的执行器，然后看把不可信输入收窄的校验器，最后看 Pi 接线。
 
-规模：`src/` 25 个文件约 5000 行，`test/` 21 个文件约 3300 行。核心一天可读完，`eval/` 和 `demo/` 按需再看。
+规模：`src/` 26 个文件约 5600 行，`test/` 23 个 `*.test.ts` 文件约 3600 行。核心一天可读完，`eval/` 和 `demo/` 按需再看。
 
 ## 阅读原则
 
@@ -11,10 +11,6 @@
 - 每段的"动手"都是可选的，但做了记得更牢。
 - 不要从 `extension.ts` 开始。它是胶水层，没有信息量，会让你一直跳转。
 
-## 先纠正一份过期文档
-
-`pi-learning/apiflow-学习路线.md` 的阶段 B–G 描述的是旧 SDK 版本，提到的 `src/planner.ts`、`src/failure-reviewer.ts`、`src/agent-workflow.ts`、`src/report.ts`、`src/workflow-report.ts`、`runs/`、`npm run plan`、`npm run agent-run` 在当前代码里都不存在。它的"已知局限"和"简历写法"两节仍有参考价值，文件清单部分请忽略。
-
 ## 第 0 段：先建立形状，不看代码
 
 | 文件 | 只看什么 |
@@ -22,7 +18,7 @@
 | `README.md` | 一次 `/api-test` 的六步流程、"支持范围"清单 |
 | `ARCHITECTURE.md` | 中间那张 ASCII 调用链图 + "ContractProbe 提供什么"职责表，这就是后面读代码的地图 |
 | `package.json` | 只有一行重要：`"pi": { "extensions": ["./src/extension.ts"] }` |
-| `demo/openapi.json` | 5 个接口、1 个安全方案、`servers[0].url` |
+| `demo/openapi.json` | 9 条路径、11 个操作、1 个安全方案、`servers[0].url` |
 | `examples/excessive-refund.json` | 一份完整计划：3 步、`save` 变量、`{{token}}` 插值 |
 
 先手读这两个 JSON，比读代码更有效。TypeScript 类型只是这两个 JSON 的形状描述。
@@ -33,7 +29,7 @@
 
 ## 第 1 段：数据协议
 
-**`src/types.ts`**（91 行）— 全部内容都是类型，没有逻辑。
+**`src/types.ts`**（110 行）— 全部内容都是类型，没有逻辑。
 
 要记住的词汇：`TestPlan` / `TestStep` / `TestAssertion`（四种 kind）/ `StepResult` / `PlanRun`。
 
@@ -57,7 +53,7 @@
 
 ## 第 3 段：执行内核
 
-**`src/executor.ts`**（352 行）— 全项目最值得精读的文件，分两次读。
+**`src/executor.ts`**（467 行）— 全项目最值得精读的文件，分两次读。
 
 第一次读 `executePlan`：外层循环、首个失败即停、`passed` 的计算。
 
@@ -98,7 +94,7 @@
 放在最后读，因为这一层只做组装和分发。
 
 1. **`src/extension-schemas.ts`**（62 行）— 模型的工具参数 schema。对照 `types.ts` 看差异：这里 `expected: Type.Unknown()`，因为任意 JSON 值无法在 TypeBox 里完整表达。
-2. **`src/workflow-state.ts`**（512 行）— 真正的业务规则全在 `recordRun` / `recordDiagnosis` 的 `throw` 里：最多执行两次、`passed` 只能对应通过的运行、`confirmed_api_defect` 只能对应 `assertion_failure`、`plan_failed_after_revision` 必须发生在第二次之后且第二次计划与第一次不同、修订不得丢弃或放宽已失败的断言（`validateRevision`）。`parseStoredState` 是第三条信任边界（Session JSONL，状态版本 4，包含脱敏后的计划和深度校验的 OpenAPI 摘要）。CLI 也复用这个文件，所以它只依赖 `session-entry.ts` 里的结构化类型，不依赖 Pi。
+2. **`src/workflow-state.ts`**（523 行）— 真正的业务规则全在 `recordRun` / `recordDiagnosis` 的 `throw` 里：最多执行两次、`passed` 只能对应通过的运行、`confirmed_api_defect` 只能对应 `assertion_failure`、`plan_failed_after_revision` 必须发生在第二次之后且第二次计划与第一次不同、修订不得丢弃或放宽已失败的断言（`validateRevision`）。`parseStoredState` 是第三条信任边界（Session JSONL，状态版本 4，包含脱敏后的计划和深度校验的 OpenAPI 摘要）。CLI 也复用这个文件，所以它只依赖 `session-entry.ts` 里的结构化类型，不依赖 Pi。
 3. **`src/extension.ts`**（236 行）— 胶水层。按 `registerCommand` → 三个 `registerTool` → `registerEntryRenderer` 的顺序读。重点看 `buildWorkflowPrompt` 那几行：提示词只是引导，真正的强制在 `workflow-state.ts` 和 `plan-validator.ts`。
 
 自测：把 `MAX_EXECUTIONS` 从 2 改成 1，哪些测试会挂？哪些规则靠提示词、哪些靠代码？
@@ -118,10 +114,10 @@
 
 ## 第 7 段：验证与评测
 
-1. `src/demo-api.ts`（约 430 行）+ `src/demo-api-cli.ts`（约 30 行）— 12 个可独立开关的预埋缺陷；先读其中4个基础场景，再结合 `eval/defects.json` 看完整 ground truth
+1. `src/demo-api.ts`（约 430 行）+ `src/demo-api-cli.ts`（约 30 行）— 12 个可独立开关的预埋缺陷；先读其中 4 个基础场景，再结合 `eval/defects.json` 看完整 ground truth
 2. 测试按此顺序读：
    - `test/executor.test.ts` — 一次有状态执行
-   - `test/defect-scenarios.test.ts` — 12个缺陷场景的参数化测试（正常实现与对应缺陷实现各跑一次）
+   - `test/defect-scenarios.test.ts` — 12 个缺陷场景的参数化测试（正常实现与对应缺陷实现各跑一次）
    - `test/workflow-state.test.ts` — 状态机规则
    - `test/workflow.test.ts` — 完整循环：通过、缺陷、计划被拒绝、修订后仍失败
    - `test/plan-validator.test.ts` — 交叉校验

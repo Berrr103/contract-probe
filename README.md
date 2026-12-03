@@ -155,8 +155,10 @@ CLI 里，结论由执行结果直接推导：全部断言通过即 `passed`，�
 ## 开发验证
 
 ```powershell
-npm run verify       # 核心类型检查 + 全部测试（Pi 宿主包由 npm ci 安装）
+npm run verify       # 核心类型检查 + lint + 全部测试（Pi 宿主包由 npm ci 安装）
 npm run check        # 含扩展的完整类型检查，需要 Pi 宿主包
+npm run lint         # Biome lint
+npm run test:coverage # 测试覆盖率（Node 内置 coverage）
 npm run benchmark    # 12 个预埋缺陷的确定性内核基准
 npm run compat       # 解析器/校验器对一组规范的覆盖率与跳过原因
 npm run eval:external # 对 Swagger 官方 Petstore 公开服务运行只读 smoke test（需联网）
@@ -164,8 +166,8 @@ npm run eval:model   # 模型评测，需要 DEEPSEEK_API_KEY
 npm run eval:mock    # 用示例计划检查评测流程，不调用模型
 ```
 
-CI 跑 `check:core`、测试、基准、评测管线和 CLI 端到端（真实进程、真实退出码），并在提交进去的报告文件被改写时失败，防止仓库里的数字过期。`check:core` 不需要 Pi 宿主包，所以核心永远是可验证的；`check` 是尽力而为，因为宿主包不随项目发布。
+CI 跑 `check:core`、完整类型检查、lint、测试与覆盖率、基准、兼容性剖面、评测管线和 CLI 端到端（真实进程、真实退出码），另有 Windows job、Docker 镜像构建和 composite Action smoke test；并在提交进去的报告文件被改写时失败，防止仓库里的数字过期。`check:core` 不需要 Pi 宿主包，所以核心永远是可验证的；`check` 是尽力而为，因为宿主包不随项目发布。
 
 ## 文档
 
-代码入口是 [src/extension.ts](./src/extension.ts)（Pi 产品入口）和 [src/cli.ts](./src/cli.ts)（自动化入口），共用内核在 [src/workflow.ts](./src/workflow.ts)。设计边界见 [ARCHITECTURE.md](./ARCHITECTURE.md)，Pi 接入细节见 [PI-INTEGRATION.md](./PI-INTEGRATION.md)，产品范围见 [PRD.md](./PRD.md)，评测口径见 [EVALUATION.md](./EVALUATION.md)，规范兼容性见 [COMPATIBILITY.md](./COMPATIBILITY.md)，逐段读代码见 [READING-GUIDE.md](./READING-GUIDE.md)。
+代码入口是 [src/extension.ts](./src/extension.ts)（Pi 产品入口）和 [src/cli.ts](./src/cli.ts)（自动化入口），共用内核在 [src/workflow.ts](./src/workflow.ts)。设计边界见 [ARCHITECTURE.md](./ARCHITECTURE.md)，Pi 接入细节见 [PI-INTEGRATION.md](./PI-INTEGRATION.md)，产品范围见 [PRD.md](./PRD.md)，评测口径见 [EVALUATION.md](./EVALUATION.md)，规范兼容性见 [COMPATIBILITY.md](./COMPATIBILITY.md)，逐段读代码见 [READING-GUIDE.md](./READING-GUIDE.md)，变更记录见 [CHANGELOG.md](./CHANGELOG.md)。

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import test from "node:test";
 
-import { executePlan } from "../src/executor.ts";
+import { executePlan, splitSetCookie } from "../src/executor.ts";
 import type { TestPlan } from "../src/types.ts";
 
 test("executes a stateful plan and passes a saved token to the next request", async (t) => {
@@ -154,6 +154,15 @@ test("跨步骤保存 Cookie，遵循 Path，显式 Cookie 覆盖同名值且执
 	}, { baseUrl });
 	assert.equal(nextRun.passed, true);
 	assert.deepEqual(received.at(-1), { path: "/api/private" });
+});
+
+test("splitSetCookie 在没有 Headers.getSetCookie 时按逗号拆开多个 cookie", () => {
+	assert.deepEqual(splitSetCookie("sid=1; Path=/, pref=2; Path=/"), ["sid=1; Path=/", " pref=2; Path=/"]);
+	// Expires 里的逗号不是 cookie 分隔符。
+	assert.deepEqual(
+		splitSetCookie("sid=1; Expires=Wed, 21 Oct 2015 07:28:00 GMT; Path=/"),
+		["sid=1; Expires=Wed, 21 Oct 2015 07:28:00 GMT; Path=/"],
+	);
 });
 
 test("stops after the first failed assertion", async (t) => {

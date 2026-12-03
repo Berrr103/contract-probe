@@ -300,20 +300,6 @@ function endpointMatches(method: string, url: string, endpoint: { method: string
 	return new RegExp(`^${pattern}$`).test(new URL(url).pathname);
 }
 
-function pct(part: number, whole: number): string {
-	return whole === 0 ? "-" : `${((part / whole) * 100).toFixed(0)}% (${part}/${whole})`;
-}
-
-function median(values: number[]): number {
-	return Math.round(percentile(values, 50));
-}
-
-function percentile(values: number[], p: number): number {
-	if (values.length === 0) return 0;
-	const sorted = [...values].sort((a, b) => a - b);
-	return sorted[Math.min(sorted.length - 1, Math.floor((p / 100) * sorted.length))];
-}
-
 function stripFence(text: string): string {
 	const trimmed = text.trim();
 	const match = /^```(?:json)?\s*([\s\S]*?)\s*```$/.exec(trimmed);

@@ -1,3 +1,4 @@
+import type { Dirent } from "node:fs";
 import { readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -5,14 +6,16 @@ import { fileURLToPath } from "node:url";
 import { SKIP_CATEGORIES, checkExpectation, profileSpec, readExpectation } from "../src/compat.ts";
 import type { SpecExpectation, SpecProfile } from "../src/compat.ts";
 import { parseOpenApi } from "../src/openapi-parser.ts";
+import type { OpenApiSummary } from "../src/openapi-parser.ts";
 
 /**
  * Measure parser and validator coverage over a folder of OpenAPI documents.
  *
  * Two inputs, kept apart on purpose:
  *
- * - `compat/specs/` — third-party specs someone downloaded. This is the only place the coverage
- *   table gets its numbers from; it is empty in a fresh checkout and the report says so.
+ * - `compat/specs/` — third-party specs someone downloaded. The checked-in Petstore snapshot lives
+ *   here; adding another spec makes the coverage table grow. It is the only place the coverage table
+ *   gets its numbers from.
  * - `compat/features/` — small fixtures written for this repository, one documented OpenAPI feature
  *   each, with the expected outcome written into the fixture as `x-contract-probe`. They answer
  *   "which features are supported", and a mismatch fails the run.
@@ -114,7 +117,7 @@ async function loadSpec(file: string, label: string, isFeature: boolean): Promis
 		};
 	}
 
-	let summary;
+	let summary: OpenApiSummary;
 	try {
 		summary = parseOpenApi(document);
 	} catch (error) {
@@ -137,7 +140,7 @@ async function loadSpec(file: string, label: string, isFeature: boolean): Promis
 
 async function listSpecs(directory: string, depth = 0): Promise<string[]> {
 	if (depth > 3) return [];
-	let entries;
+	let entries: Dirent[];
 	try {
 		entries = await readdir(directory, { withFileTypes: true });
 	} catch {

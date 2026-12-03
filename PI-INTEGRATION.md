@@ -49,7 +49,7 @@ appendEntry("api-flow-report") → TUI 自定义 renderer
 
 ## 安装方式
 
-Pi 1.6+ 可以把 Git 仓库作为 Pi package 安装。当前 GitHub 仓库公开后，普通使用者可以运行：
+Pi 1.6+ 可以把 Git 仓库作为 Pi package 安装。仓库公开后，普通使用者可以直接运行：
 
 ```powershell
 pi install git:github.com/Berrr103/contract-probe
@@ -83,7 +83,7 @@ npm run check
 npm test
 ```
 
-`npm test` 应报告当前全部测试通过、没有跳过；其中 2 项覆盖 Pi 命令/工具接线和最终诊断后的副作用限制。`npm run check` 会连 Pi 扩展一起做 TypeScript 检查。
+`npm test` 应报告全部测试通过；其中 2 项覆盖 Pi 命令/工具接线和最终诊断后的副作用限制（宿主包缺失时这两项会被标记为 skipped，CI 不应出现 skip）。`npm run check` 会连 Pi 扩展一起做 TypeScript 检查。
 
 需要单次启动时，从仓库根目录执行：
 
@@ -91,4 +91,4 @@ npm test
 pi -e ./src/extension.ts
 ```
 
-项目会在当前工作目录依次查找 `openapi.json`、`swagger.json`、`docs/openapi.json` 和 `demo/openapi.json`。宿主包由 `npm ci` 按 lockfile 安装；如果它们缺失，完整检查和 Pi 接线测试会失败，而不是静默跳过。
+项目会在当前工作目录依次查找 `openapi.json`、`swagger.json`、`docs/openapi.json` 和 `demo/openapi.json`。宿主包由 `npm ci` 按 lockfile 安装；如果它们缺失，`npm run check` 会失败，`npm test` 会把 Pi 接线测试标记为 skipped。

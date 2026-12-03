@@ -1,8 +1,38 @@
 {
   "name": "contract-probe",
   "version": "0.1.0",
-  "private": true,
   "type": "module",
+  "license": "MIT",
+  "author": "Berrr103",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Berrr103/contract-probe.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Berrr103/contract-probe/issues"
+  },
+  "homepage": "https://github.com/Berrr103/contract-probe#readme",
+  "keywords": [
+    "openapi",
+    "contract-testing",
+    "api-testing",
+    "pi-coding-agent"
+  ],
+  "files": [
+    "src",
+    "demo",
+    "examples",
+    "ARCHITECTURE.md",
+    "BENCHMARK.md",
+    "CHANGELOG.md",
+    "CLI.md",
+    "COMPATIBILITY.md",
+    "EVALUATION.md",
+    "EXTERNAL-EVALUATION.md",
+    "PI-INTEGRATION.md",
+    "PRD.md",
+    "READING-GUIDE.md"
+  ],
   "bin": {
     "contract-probe": "./src/cli.ts"
   },
@@ -15,7 +45,9 @@
     "check": "tsc --noEmit -p tsconfig.json",
     "check:core": "tsc --noEmit -p tsconfig.core.json",
     "test": "node --test test/*.test.ts",
-    "verify": "npm run check:core && npm test",
+    "test:coverage": "node --experimental-test-coverage --test test/*.test.ts",
+    "lint": "biome lint .",
+    "verify": "npm run check:core && npm run lint && npm test",
     "compat": "node compat/run.ts",
     "cli": "node src/cli.ts",
     "demo": "node src/demo-api-cli.ts",
@@ -30,11 +62,12 @@
     "typebox": "*"
   },
   "devDependencies": {
-    "@types/node": "22.19.19",
-    "typescript": "7.0.2",
+    "@biomejs/biome": "2.6.9",
     "@earendil-works/pi-coding-agent": "1.6.0",
     "@earendil-works/pi-tui": "1.6.0",
-    "typebox": "1.3.27"
+    "@types/node": "22.19.19",
+    "typebox": "1.3.27",
+    "typescript": "7.0.2"
   },
   "engines": {
     "node": ">=22.19.0"

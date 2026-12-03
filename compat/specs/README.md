@@ -6,7 +6,7 @@
 npm run compat
 ```
 
-`COMPATIBILITY.md` 的第一节会自动多出对应的行。这个目录在干净的 checkout 里是空的，报告会如实说明"这一节只有仓库自带的规范"。
+`COMPATIBILITY.md` 的第一节会自动多出对应的行。仓库自带一份 Petstore 快照；再放入其它规范后，报告会把它们一起列出。
 
 ## 建议的来源
 
@@ -20,7 +20,7 @@ npm run compat
 | Twilio | 3.0 JSON，体量大，框架风格明显 | `application/x-www-form-urlencoded` 与 `securitySchemes` 的组合 |
 | 公司内部或课程项目的 springdoc / NestJS 生成的规范 | JSON | 最接近真实工作的形态 |
 
-转换 YAML 可以用任意在线工具或 `npx js-yaml openapi.yaml > openapi.json`。
+转换 YAML 可以用任意在线工具，或 `npx js-yaml -j openapi.yaml > openapi.json`。
 
 ## 已知限制
 

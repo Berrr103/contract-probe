@@ -5,6 +5,10 @@ on:
     branches: [main]
   pull_request:
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -26,8 +30,15 @@ jobs:
       - name: Type check the Pi extension
         run: npm run check
 
+      - name: Lint
+        run: npm run lint
+
       - name: Tests
         run: npm test
+
+      # Coverage is reported, not gated yet: the threshold should be set once the suite stabilises.
+      - name: Test coverage
+        run: npm run test:coverage
 
       # Deterministic kernel benchmark: 12 defects must be detected and the correct service must
       # raise no false alarm. It exits non-zero on regression, so this is a real gate.
@@ -83,6 +94,52 @@ jobs:
           kill "$api"; wait "$api" 2>/dev/null || true
           test "$code" -eq 0 || { echo "::error::expected exit 0 on the correct service, got $code"; exit 1; }
 
+      # The Dockerfile is a documented distribution path; build it so it cannot rot silently.
+      - name: Build Docker image
+        run: docker build -t contract-probe:ci .
+
       # A run that silently rewrote its own report means the committed numbers are stale.
       - name: Fail when a checked-in report changed
         run: git diff --exit-code
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run check:core
+      - run: npm run check
+      - run: npm run lint
+      - run: npm test
+      - run: npm run benchmark
+
+  action-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Start the defective demo API
+        run: |
+          node src/demo-api-cli.ts --defect allow-excessive-refund >/tmp/demo-api.log 2>&1 &
+          for _ in $(seq 1 50); do
+            if node -e "fetch('http://127.0.0.1:3000/').then(() => process.exit(0), () => process.exit(1))" 2>/dev/null; then
+              exit 0
+            fi
+            sleep 0.2
+          done
+          cat /tmp/demo-api.log
+          exit 1
+      - name: Run the composite action
+        uses: ./
+        with:
+          spec: demo/openapi.json
+          goal: 检测超额退款
+          plan: examples/excessive-refund.json
+          fail-on: never
+      - name: Assert the action produced a defect report
+        run: |
+          test -s contract-probe-report/report.html
+          grep -q '"kind": "confirmed_api_defect"' contract-probe-report/result.json

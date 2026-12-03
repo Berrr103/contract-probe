@@ -47,10 +47,10 @@ ContractProbe 是 Pi Coding Agent 的 OpenAPI 业务流程测试扩展。它让�
 - 自动查找四个明确位置的 OpenAPI JSON；
 - 解析 OpenAPI 3.x 子集；
 - 计划只允许使用规范存在的路径和方法；
-- 受保护接口必须提供 Authorization；
+- 受保护接口必须满足 OpenAPI 声明的认证要求（Authorization、API key 或 Cookie）；负向用例可显式断言 401/403；
 - 必需请求体不能省略，且请求体需满足 schema 的 `required`、基础类型和数值下限；
 - 计划引用的 `{{变量}}` 必须先由前序步骤的 `save` 定义；
-- JSON Path 只支持 `$` 和 `$.field.nested`。
+- JSON Path 支持 `$`、`$.field.nested`、`$.items[0].id` 和 `$[0]` 这类对象字段与数组下标。
 
 ### 4.3 确定性执行
 
@@ -85,8 +85,8 @@ ContractProbe 是 Pi Coding Agent 的 OpenAPI 业务流程测试扩展。它让�
 5. 跨步骤 Token 和资源 ID 能正确传递。
 6. 一次工作流最多执行两个计划。
 7. 最终诊断与最新执行结果一致，并持久化到活动 Session 分支。
-8. Demo 的12类预埋缺陷能被确定性执行器识别，对应正常实现不误报。
-9. `npm run verify` 通过。
+8. Demo 的 12 类预埋缺陷能被确定性执行器识别，对应正常实现不误报。
+9. `npm run verify` 与 `npm run check` 通过。
 
 ## 7. 后续可选方向
 
@@ -94,8 +94,8 @@ ContractProbe 是 Pi Coding Agent 的 OpenAPI 业务流程测试扩展。它让�
 
 - `/api-test --spec <path> --base-url <url>` 参数；
 - YAML OpenAPI；
-- 数组和索引 JSON Path；
+- 更复杂的 JSON Path（通配符、过滤表达式等）；
 - 只读模式或请求级确认；
-- 对多次运行做稳定性和 Token 成本统计。
+- 扩展内多次运行的稳定性与 Token 成本统计（当前模型评测只统计单轮规划）。
 
 这些不是当前版本承诺。
