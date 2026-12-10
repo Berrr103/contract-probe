@@ -10,8 +10,10 @@ services:
     build: .
     entrypoint: ["node", "/app/src/demo-api-cli.ts"]
     command: ["--defect", "allow-excessive-refund"]
+    environment:
+      DEMO_API_HOST: "0.0.0.0"
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     healthcheck:
       # The demo API answers 404 on unknown paths, which is still proof that it is listening.
       test:

@@ -17,9 +17,10 @@ for (let index = 0; index < argumentsList.length; index += 2) {
 }
 
 const port = 3000;
+const host = process.env.DEMO_API_HOST ?? "127.0.0.1";
 const server = createDemoApiServer({ defects });
-server.listen(port, "127.0.0.1", () => {
-	console.log(`Demo API：http://127.0.0.1:${port}`);
+server.listen(port, host, () => {
+	console.log(`Demo API：http://${host}:${port}`);
 	console.log(`预埋缺陷：${defects.size === 0 ? "无" : [...defects].join(", ")}`);
 });
 
